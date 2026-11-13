@@ -15,8 +15,9 @@ relevant spec pages before changing behavior.
 ## Usage
 
 ```sh
-touchstone validate   # check ./touchstone.yaml
-touchstone run        # run every case on every target; needs Docker
+touchstone validate          # check ./touchstone.yaml
+touchstone run --runs 1      # run every case once on every target: a cheap first check
+touchstone run               # full eval: every case `runs` times; needs Docker
 ```
 
 The [`touchstone` skill](skill/README.md) helps write a suite for your skill or MCP server. Copy `skill/touchstone/` into your agent's skills folder.

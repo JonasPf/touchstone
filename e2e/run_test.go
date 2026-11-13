@@ -395,3 +395,35 @@ cases:
 		t.Errorf("two-pass: min_passes %d passes %d passed %v", c.MinPasses, c.Passes, c.Passed)
 	}
 }
+
+// AC-RUN-9: --runs 1 replaces runs: 3, and min_passes is capped at 1.
+func TestRunsFlag(t *testing.T) {
+	dir := newSuite(t, header+`targets: [claude-code:stub-model]
+runs: 3
+min_passes: 2
+cases:
+  - id: one
+    prompt: say hi
+    checks:
+      - skill_not_loaded: csv-tools
+`)
+	r := touchstone(t, dir, env(t, ""), "run", "touchstone.yaml", "--runs", "1")
+	wantCode(t, r, 0)
+	c := cellOf(t, readResults(t, dir), "one", claudeT)
+	if c.Runs != 1 || c.MinPasses != 1 || len(c.Results) != 1 || c.Passes != 1 || !c.Passed {
+		t.Errorf("runs=%d min_passes=%d results=%d passes=%d passed=%v", c.Runs, c.MinPasses, len(c.Results), c.Passes, c.Passed)
+	}
+	noContainers(t)
+}
+
+// AC-RUN-10: --runs 0 exits 2 naming --runs, and no container starts.
+func TestRunsFlagInvalid(t *testing.T) {
+	dir := newSuite(t, header+oneCase)
+	r := touchstone(t, dir, env(t, ""), "run", "--runs", "0")
+	wantCode(t, r, 2)
+	contains(t, r.stderr, "--runs", "stderr")
+	if _, err := os.Stat(filepath.Join(dir, ".touchstone")); err == nil {
+		t.Error("results folder written")
+	}
+	noContainers(t)
+}

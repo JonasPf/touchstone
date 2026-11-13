@@ -41,7 +41,7 @@ cases:
   <tr><td><code>skills</code></td><td>no</td><td>none</td><td>Paths to skill folders. Each holds a <code>SKILL.md</code>. The skill's name comes from its <code>SKILL.md</code>.</td></tr>
   <tr><td><code>mcp</code></td><td>no</td><td>none</td><td>MCP servers under test. See <a href="#mcp">MCP server fields</a>.</td></tr>
   <tr><td><code>targets</code></td><td>yes</td><td>—</td><td>At least one <code>agent:model</code>. See <a href="agents.html">Agents</a>.</td></tr>
-  <tr><td><code>runs</code></td><td>no</td><td>3</td><td>Runs per case per target.</td></tr>
+  <tr><td><code>runs</code></td><td>no</td><td>3</td><td>Runs per case per target. <a href="run.html#runs-flag"><code>--runs</code></a> overrides it.</td></tr>
   <tr><td><code>min_passes</code></td><td>no</td><td>2</td><td>Passing runs a case needs on a target. Capped at <code>runs</code>.</td></tr>
   <tr><td><code>timeout</code></td><td>no</td><td><code>10m</code></td><td>Time limit per run (Go duration).</td></tr>
   <tr><td><code>dockerfile</code></td><td>no</td><td>none</td><td>Extra image layers for all agents. See <a href="sandbox.html#images">Images</a>.</td></tr>

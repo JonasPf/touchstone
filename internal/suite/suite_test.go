@@ -31,7 +31,7 @@ func must(t *testing.T, err error) {
 
 func load(t *testing.T, yml string) (*Suite, []Error) {
 	t.Helper()
-	return Load(write(t, yml), agents)
+	return Load(write(t, yml), agents, 0)
 }
 
 func wantErrs(t *testing.T, errs []Error, substrs ...string) {
@@ -74,6 +74,23 @@ func TestMinPassesCappedAtRuns(t *testing.T) {
 	wantErrs(t, errs)
 	if s.MinPasses != 3 {
 		t.Errorf("min_passes = %d, want 3", s.MinPasses)
+	}
+}
+
+func TestRunsOverride(t *testing.T) {
+	for _, tc := range []struct {
+		yml               string
+		runs              int
+		wantRuns, wantMin int
+	}{
+		{"runs: 3\nmin_passes: 2\n", 1, 1, 1}, // min_passes capped at the override
+		{"runs: 1\n", 3, 3, 2},                // default min_passes capped at the override, not the file's runs
+	} {
+		s, errs := Load(write(t, tc.yml+minimal), agents, tc.runs)
+		wantErrs(t, errs)
+		if s.Runs != tc.wantRuns || s.MinPasses != tc.wantMin {
+			t.Errorf("%q with runs %d: runs=%d min_passes=%d, want %d %d", tc.yml, tc.runs, s.Runs, s.MinPasses, tc.wantRuns, tc.wantMin)
+		}
 	}
 }
 
@@ -169,10 +186,10 @@ func TestDockerfileHeader(t *testing.T) {
 	path := write(t, minimal+"dockerfile: Dockerfile\n")
 	dir := filepath.Dir(path)
 	must(t, os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("FROM debian\n"), 0o644))
-	_, errs := Load(path, agents)
+	_, errs := Load(path, agents, 0)
 	wantErrs(t, errs, `must start with "ARG BASE"`)
 
 	must(t, os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("# tools\nARG BASE\nFROM ${BASE}\nRUN true\n"), 0o644))
-	_, errs = Load(path, agents)
+	_, errs = Load(path, agents, 0)
 	wantErrs(t, errs)
 }

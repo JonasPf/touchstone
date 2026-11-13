@@ -3,7 +3,10 @@ package main
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"syscall"
@@ -14,10 +17,11 @@ import (
 const usage = `touchstone tests skills and MCP servers with real coding agents and models.
 
 Usage:
-  touchstone run [path]       Run every case on every target.
-  touchstone validate [path]  Check a suite file without running it.
+  touchstone run [--runs N] [path]  Run every case on every target.
+  touchstone validate [path]        Check a suite file without running it.
 
 path defaults to ./touchstone.yaml.
+--runs N replaces the suite's runs, e.g. --runs 1 to see every case work once.
 Exit codes: 0 all cases passed, 1 a case failed, 2 setup failed or a run errored.
 `
 
@@ -28,24 +32,58 @@ func run(args []string) int {
 		fmt.Print(usage)
 		return 0
 	}
-	if len(args) == 0 || len(args) > 2 || (args[0] != "run" && args[0] != "validate") {
+	if len(args) == 0 || (args[0] != "run" && args[0] != "validate") {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
 	}
-	path := "touchstone.yaml"
-	if len(args) == 2 {
-		if args[1] == "-h" || args[1] == "--help" {
-			fmt.Print(usage)
-			return 0
-		}
-		path = args[1]
+	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	runs := 0
+	if args[0] == "run" {
+		fs.IntVar(&runs, "runs", 0, "")
+	}
+	path, err := parse(fs, args[1:])
+	if errors.Is(err, flag.ErrHelp) {
+		fmt.Print(usage)
+		return 0
+	}
+	if err == nil && runs < 1 && isSet(fs, "runs") {
+		err = errors.New("--runs must be a positive integer")
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "touchstone: %v\n\n%s", err, usage)
+		return 2
 	}
 	home, _ := os.UserHomeDir()
-	o := eval.Options{SuitePath: path, Stdout: os.Stdout, Stderr: os.Stderr, LookupEnv: os.LookupEnv, Home: home}
+	o := eval.Options{SuitePath: path, Runs: runs, Stdout: os.Stdout, Stderr: os.Stderr, LookupEnv: os.LookupEnv, Home: home}
 	if args[0] == "validate" {
 		return eval.Validate(o)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return eval.Run(ctx, o)
+}
+
+// parse parses flags before and after the optional path, and returns the path.
+func parse(fs *flag.FlagSet, args []string) (string, error) {
+	if err := fs.Parse(args); err != nil {
+		return "", err
+	}
+	if fs.NArg() == 0 {
+		return "touchstone.yaml", nil
+	}
+	path := fs.Arg(0)
+	if err := fs.Parse(fs.Args()[1:]); err != nil {
+		return "", err
+	}
+	if fs.NArg() > 0 {
+		return "", fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+	return path, nil
+}
+
+func isSet(fs *flag.FlagSet, name string) bool {
+	set := false
+	fs.Visit(func(f *flag.Flag) { set = set || f.Name == name })
+	return set
 }

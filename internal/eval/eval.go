@@ -28,6 +28,7 @@ const Parallel = 4
 // Options configure a command.
 type Options struct {
 	SuitePath string
+	Runs      int // replaces the suite's runs when positive
 	Stdout    io.Writer
 	Stderr    io.Writer
 	LookupEnv func(string) (string, bool) // host env
@@ -40,7 +41,7 @@ func (o Options) env(name string) string {
 }
 
 func load(o Options) (*suite.Suite, bool) {
-	s, errs := suite.Load(o.SuitePath, agent.Names())
+	s, errs := suite.Load(o.SuitePath, agent.Names(), o.Runs)
 	for _, e := range errs {
 		if e.Line > 0 {
 			fmt.Fprintf(o.Stderr, "%s:%d: %s\n", o.SuitePath, e.Line, e.Msg)

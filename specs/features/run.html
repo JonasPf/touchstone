@@ -14,8 +14,9 @@
 <p><code>touchstone run</code> runs every case of a suite on every target, several times, and reports which cases pass.</p>
 
 <h2>Command</h2>
-<pre><code>touchstone run [path/to/touchstone.yaml]</code></pre>
-<p>Path default: <code>./touchstone.yaml</code>. The suite file configures everything; the command has no other options. To check a suite without running it, use <code>touchstone validate</code> (see <a href="suite.html#validation">Validation</a>).</p>
+<pre><code>touchstone run [--runs N] [path/to/touchstone.yaml]</code></pre>
+<p>Path default: <code>./touchstone.yaml</code>. The suite file configures everything else. To check a suite without running it, use <code>touchstone validate</code> (see <a href="suite.html#validation">Validation</a>).</p>
+<p id="runs-flag"><code>--runs N</code> replaces the suite's <code>runs</code> for this eval, e.g. <code>--runs 1</code> to see every case work once before a full eval. <code>min_passes</code> is capped at <code>N</code>. <code>N</code> must be a positive integer. The flag may come before or after the path.</p>
 
 <h2>Flow</h2>
 <pre class="mermaid">
@@ -77,6 +78,8 @@ flowchart TD
     <b>Given</b> an eval with runs in progress<br>
     <b>When</b> the user presses Ctrl-C<br>
     <b>Then</b> no touchstone containers remain, results for finished runs are written, and the exit code is 2</li>
+  <li id="AC-RUN-9"><strong>AC-RUN-9</strong> <code>touchstone run touchstone.yaml --runs 1</code> on a suite with <code>runs: 3</code> and <code>min_passes: 2</code> starts one run per case per target, and a case whose one run passes passes.</li>
+  <li id="AC-RUN-10"><strong>AC-RUN-10</strong> <code>touchstone run --runs 0</code> exits 2 with a message naming <code>--runs</code>, and no container starts.</li>
 </ul>
 </body>
 </html>

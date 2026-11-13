@@ -139,8 +139,9 @@ type Error struct {
 }
 
 // Load reads and validates the suite at path. agents lists the known agent names.
+// runs, when positive, replaces the suite's runs (touchstone run --runs).
 // It returns every error found, not just the first.
-func Load(path string, agents []string) (*Suite, []Error) {
+func Load(path string, agents []string, runs int) (*Suite, []Error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, []Error{{Msg: err.Error()}}
@@ -156,7 +157,7 @@ func Load(path string, agents []string) (*Suite, []Error) {
 	if len(root.Content) == 0 {
 		return nil, []Error{{Line: 1, Msg: "suite is empty"}}
 	}
-	p := &parser{s: &Suite{Path: path, Dir: filepath.Dir(abs)}, agents: agents}
+	p := &parser{s: &Suite{Path: path, Dir: filepath.Dir(abs)}, agents: agents, runs: runs}
 	p.top(root.Content[0])
 	sort.SliceStable(p.errs, func(i, j int) bool { return p.errs[i].Line < p.errs[j].Line })
 	if len(p.errs) > 0 {
@@ -168,6 +169,7 @@ func Load(path string, agents []string) (*Suite, []Error) {
 type parser struct {
 	s      *Suite
 	agents []string
+	runs   int // override from --runs, or 0
 	errs   []Error
 }
 
@@ -300,6 +302,9 @@ func (p *parser) top(n *yaml.Node) {
 		if m, ok := p.positiveInt(v, "min_passes"); ok {
 			s.MinPasses = m
 		}
+	}
+	if p.runs > 0 {
+		s.Runs = p.runs
 	}
 	s.MinPasses = min(s.MinPasses, s.Runs)
 	if v := f["timeout"]; v != nil {
