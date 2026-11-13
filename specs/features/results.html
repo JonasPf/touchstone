@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>Results</h1>
+<p>Every eval prints a summary in the terminal and writes a results folder with a JSON file and a self-contained HTML report.</p>
+
+<h2>Terminal</h2>
+<ul>
+  <li>One line per finished run: status (<code>✓</code> pass, <code>✗</code> fail, <code>!</code> error), case, target, run number, duration, and for a run that did not pass, the first line of its reason.</li>
+  <li>A line <code>building image …</code> for each image build that takes more than 3 seconds. A fully cached build prints nothing.</li>
+  <li>At the end: a table with one row per case and one column per target. Each cell shows passing runs out of runs (e.g. <code>2/3</code>) and pass or fail.</li>
+  <li>Last line: overall result (<code>PASS</code>, <code>FAIL</code>, or <code>STOPPED</code> after Ctrl-C) and the path to <code>report.html</code>.</li>
+  <li>No colors when stdout is not a terminal.</li>
+</ul>
+<pre><code>✓ forecast    claude-code:haiku    #2  41s
+✗ no-trigger  claude-code:sonnet   #1  12s  mcp_not_called: weather
+…
+case        claude-code:sonnet  claude-code:haiku  opencode:qwen3-coder
+forecast    3/3 pass            2/3 pass           1/3 FAIL
+no-trigger  2/3 pass            3/3 pass           3/3 pass
+
+FAIL  1 of 6 failed  →  .touchstone/results/20261112T210455Z/report.html</code></pre>
+
+<h2>Results folder</h2>
+<p>Path: <code>.touchstone/results/&lt;UTC timestamp&gt;/</code>, next to <code>touchstone.yaml</code>. If an eval of the same suite started in the same second, the folder gets a <code>-2</code>, <code>-3</code>, … suffix.</p>
+<table>
+  <tr><th>File</th><th>Holds</th></tr>
+  <tr><td><code>results.json</code></td><td>The whole eval; see below.</td></tr>
+  <tr><td><code>report.html</code></td><td>The HTML report.</td></tr>
+  <tr><td><code>runs/&lt;case&gt;/&lt;target&gt;/&lt;n&gt;/transcript.jsonl</code></td><td>Common transcript (<a href="agents.html#transcript">format</a>).</td></tr>
+  <tr><td><code>runs/&lt;case&gt;/&lt;target&gt;/&lt;n&gt;/agent.log</code></td><td>The agent's raw output.</td></tr>
+  <tr><td><code>runs/&lt;case&gt;/&lt;target&gt;/&lt;n&gt;/diff.patch</code></td><td>Workspace changes, including new files.</td></tr>
+</table>
+<p>In paths, <code>:</code> and <code>/</code> in a target become <code>_</code>. All files are redacted (see <a href="sandbox.html#redaction">Redaction</a>).</p>
+<p>touchstone does not touch the author's <code>.gitignore</code>. The README tells authors to add <code>.touchstone/</code> to it.</p>
+
+<h3>results.json</h3>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td><code>started_at</code>, <code>finished_at</code></td><td>RFC 3339 UTC.</td></tr>
+  <tr><td><code>passed</code></td><td>Whether the whole eval passed.</td></tr>
+  <tr><td><code>cases[].id</code></td><td>Case id.</td></tr>
+  <tr><td><code>cases[].targets[]</code></td><td><code>target</code>, <code>passed</code>, <code>passes</code>, <code>runs</code>, <code>min_passes</code>.</td></tr>
+  <tr><td><code>…targets[].results[]</code></td><td>Per run: <code>n</code>, <code>status</code>, <code>reason</code>, <code>duration_ms</code>, <code>input_tokens</code>, <code>output_tokens</code>, <code>checks</code>. <code>reason</code> is empty for a pass, the first failing check (<code>type: value</code>) or <code>timeout</code> for a fail, and the cause for an error. <code>checks</code> is empty when the run errored or timed out.</td></tr>
+  <tr><td><code>…checks[]</code></td><td><code>type</code>, <code>value</code>, <code>passed</code>, and <code>exit_code</code> (command) or <code>p_pass</code> (rubric).</td></tr>
+</table>
+<p>Token fields are null when the agent doesn't report them.</p>
+
+<h2>HTML report</h2>
+<p>A single file that opens from disk with no server and no network. Mock: <a href="../ui/report.html">ui/report.html</a>.</p>
+<ul>
+  <li>Header: overall result, start time, duration, suite path.</li>
+  <li>Matrix: cases × targets, same cells as the terminal table. Failing cells stand out.</li>
+  <li>Clicking a cell shows its runs. Each run shows status, reason, duration, tokens, and each check with its result.</li>
+  <li>A run expands to show its transcript (tool calls collapsed by default) and its workspace diff.</li>
+</ul>
+
+<h2>Acceptance criteria</h2>
+<ul class="ac">
+  <li id="AC-RESULT-1"><strong>AC-RESULT-1</strong> Each finished run prints one line with status, case, target, run number, and duration.</li>
+  <li id="AC-RESULT-2"><strong>AC-RESULT-2</strong> The final table shows <code>2/3</code> for a case with 2 passing runs of 3.</li>
+  <li id="AC-RESULT-3"><strong>AC-RESULT-3</strong> Output piped to a file contains no ANSI color codes.</li>
+  <li id="AC-RESULT-4"><strong>AC-RESULT-4</strong> Every eval writes <code>results.json</code>, <code>report.html</code>, and per run <code>transcript.jsonl</code>, <code>agent.log</code>, and <code>diff.patch</code>.</li>
+  <li id="AC-RESULT-5"><strong>AC-RESULT-5</strong> A file the agent creates in the workspace appears in <code>diff.patch</code>.</li>
+  <li id="AC-RESULT-6"><strong>AC-RESULT-6</strong> <code>results.json</code> holds every field listed above, and <code>p_pass</code> for each <code>rubric</code> check.</li>
+  <li id="AC-RESULT-7"><strong>AC-RESULT-7</strong> <code>report.html</code> opened via <code>file://</code> with the network off shows all cases, runs, transcripts, and diffs.</li>
+  <li id="AC-RESULT-8"><strong>AC-RESULT-8</strong> In the report, clicking a cell lists its runs with each check's result.</li>
+  <li id="AC-RESULT-9"><strong>AC-RESULT-9</strong> In the report, expanding a run shows its transcript with tool calls collapsed, and its diff.</li>
+</ul>
+</body>
+</html>

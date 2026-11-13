@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running an eval — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../vendor/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default' });</script>
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>Running an eval</h1>
+<p><code>touchstone run</code> runs every case of a suite on every target, several times, and reports which cases pass.</p>
+
+<h2>Command</h2>
+<pre><code>touchstone run [path/to/touchstone.yaml]</code></pre>
+<p>Path default: <code>./touchstone.yaml</code>. The suite file configures everything; the command has no other options. To check a suite without running it, use <code>touchstone validate</code> (see <a href="suite.html#validation">Validation</a>).</p>
+
+<h2>Flow</h2>
+<pre class="mermaid">
+flowchart TD
+  A[Validate suite, auth, Docker] -->|error| X[Exit 2]
+  A --> B[Build or reuse images]
+  B --> C[For each case x target x run]
+  C --> D[Start fresh container]
+  D --> E[Copy workspace, install skills and MCP, copy auth]
+  E --> F[Agent runs prompt]
+  F --> G[Save diff, run command checks]
+  G --> H[Remove container]
+  H --> I[Transcript checks and judge on host]
+  I --> J[Aggregate per case x target]
+  J --> K[Terminal table, results folder, report]
+</pre>
+<ul>
+  <li>Before any run, touchstone checks: suite is valid, Docker is reachable, each target's agent has auth (see <a href="agents.html#auth">Auth</a>), and the judge key exists if needed.</li>
+  <li>Each run gets its own fresh container. See <a href="sandbox.html">Sandbox</a>.</li>
+  <li>Up to 4 runs at once. Runs are independent; their order is not fixed.</li>
+</ul>
+
+<h2 id="status">Run status</h2>
+<table>
+  <tr><th>Status</th><th>When</th></tr>
+  <tr><td><code>pass</code></td><td>The agent finished and every check passed.</td></tr>
+  <tr><td><code>fail</code></td><td>The agent finished and a check failed, or the run hit <code>timeout</code>.</td></tr>
+  <tr><td><code>error</code></td><td>touchstone could not complete the run: container failure, agent crash or non-zero exit, auth rejected, or judge unreachable.</td></tr>
+</table>
+
+<h2>Pass rules</h2>
+<ul>
+  <li>A case passes on a target when at least <code>min_passes</code> of its runs have status <code>pass</code>.</li>
+  <li><code>error</code> runs count as not passing.</li>
+  <li>The eval passes when every case passes on every target.</li>
+</ul>
+
+<h2>Exit codes</h2>
+<table>
+  <tr><th>Code</th><th>Meaning</th></tr>
+  <tr><td>0</td><td>Every case passed on every target.</td></tr>
+  <tr><td>1</td><td>At least one case failed; no run errored.</td></tr>
+  <tr><td>2</td><td>Validation or setup failed, or at least one run errored.</td></tr>
+</table>
+
+<h2>Interrupt</h2>
+<p>Ctrl-C stops new runs, stops and removes running containers, writes results for finished runs, then exits 2.</p>
+
+<h2>Acceptance criteria</h2>
+<ul class="ac">
+  <li id="AC-RUN-1"><strong>AC-RUN-1</strong> <code>touchstone run</code> with no path uses <code>./touchstone.yaml</code>.</li>
+  <li id="AC-RUN-2"><strong>AC-RUN-2</strong> A suite with 2 cases, 3 targets, and <code>runs: 3</code> starts 18 runs.</li>
+  <li id="AC-RUN-3"><strong>AC-RUN-3</strong> No more than 4 run containers exist at once.</li>
+  <li id="AC-RUN-4"><strong>AC-RUN-4</strong> When Docker is not reachable, touchstone exits 2 with a message saying so.</li>
+  <li id="AC-RUN-5"><strong>AC-RUN-5</strong> A run exceeding <code>timeout</code> is stopped and has status <code>fail</code> with reason "timeout".</li>
+  <li id="AC-RUN-6"><strong>AC-RUN-6</strong> A case with runs <code>pass, pass, fail</code> and <code>min_passes: 2</code> passes; with <code>pass, error, fail</code> it fails.</li>
+  <li id="AC-RUN-7"><strong>AC-RUN-7</strong> Exit code is 0 when all cases pass, 1 when one fails without errors, 2 when any run errors.</li>
+  <li id="AC-RUN-8"><strong>AC-RUN-8</strong><br>
+    <b>Given</b> an eval with runs in progress<br>
+    <b>When</b> the user presses Ctrl-C<br>
+    <b>Then</b> no touchstone containers remain, results for finished runs are written, and the exit code is 2</li>
+</ul>
+</body>
+</html>

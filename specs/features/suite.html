@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suite file — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>Suite file</h1>
+<p>An author defines a suite in one <code>touchstone.yaml</code> file, usually at the root of the skill or MCP server repo.</p>
+
+<h2>Example</h2>
+<pre><code>skills: [./my-skill]
+mcp:
+  - name: weather
+    command: [npx, -y, weather-mcp]
+    env: { WEATHER_KEY: "${WEATHER_KEY}" }
+targets:
+  - claude-code:claude-sonnet-5-5
+  - claude-code:claude-haiku-5-5
+  - opencode:openrouter/qwen3-coder
+cases:
+  - id: forecast
+    prompt: What's the weather in Oslo?
+    workspace: fixtures/empty
+    checks:
+      - mcp_called: weather.forecast
+      - rubric: Gives the temperature in °C
+  - id: no-trigger
+    prompt: Rename foo.py to bar.py
+    workspace: fixtures/python
+    checks:
+      - command: test -f bar.py
+      - mcp_not_called: weather</code></pre>
+
+<h2>Top-level fields</h2>
+<table>
+  <tr><th>Field</th><th>Required</th><th>Default</th><th>Meaning</th></tr>
+  <tr><td><code>skills</code></td><td>no</td><td>none</td><td>Paths to skill folders. Each holds a <code>SKILL.md</code>. The skill's name comes from its <code>SKILL.md</code>.</td></tr>
+  <tr><td><code>mcp</code></td><td>no</td><td>none</td><td>MCP servers under test. See <a href="#mcp">MCP server fields</a>.</td></tr>
+  <tr><td><code>targets</code></td><td>yes</td><td>—</td><td>At least one <code>agent:model</code>. See <a href="agents.html">Agents</a>.</td></tr>
+  <tr><td><code>runs</code></td><td>no</td><td>3</td><td>Runs per case per target.</td></tr>
+  <tr><td><code>min_passes</code></td><td>no</td><td>2</td><td>Passing runs a case needs on a target. Capped at <code>runs</code>.</td></tr>
+  <tr><td><code>timeout</code></td><td>no</td><td><code>10m</code></td><td>Time limit per run (Go duration).</td></tr>
+  <tr><td><code>dockerfile</code></td><td>no</td><td>none</td><td>Extra image layers for all agents. See <a href="sandbox.html#images">Images</a>.</td></tr>
+  <tr><td><code>cases</code></td><td>yes</td><td>—</td><td>At least one case.</td></tr>
+</table>
+<p>A suite needs at least one skill or one MCP server.</p>
+
+<h2 id="mcp">MCP server fields</h2>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td><code>name</code></td><td>Required. Unique server name, used in checks.</td></tr>
+  <tr><td><code>command</code></td><td>stdio server: argv to start it inside the run's container.</td></tr>
+  <tr><td><code>url</code></td><td>Remote server: Streamable HTTP URL.</td></tr>
+  <tr><td><code>env</code></td><td>stdio only. Env vars for the server process.</td></tr>
+  <tr><td><code>headers</code></td><td><code>url</code> only. HTTP headers sent to the server.</td></tr>
+</table>
+<ul>
+  <li>Each server has exactly one of <code>command</code> or <code>url</code>.</li>
+  <li><code>${NAME}</code> in an <code>env</code> or <code>headers</code> value is replaced with host env var <code>NAME</code>. This is the only way host env vars reach a container besides agent auth (see <a href="sandbox.html">Sandbox</a>).</li>
+</ul>
+
+<h2>Case fields</h2>
+<table>
+  <tr><th>Field</th><th>Required</th><th>Meaning</th></tr>
+  <tr><td><code>id</code></td><td>yes</td><td>Unique. Lowercase letters, digits, and <code>-</code>.</td></tr>
+  <tr><td><code>prompt</code></td><td>yes</td><td>The task given to the agent.</td></tr>
+  <tr><td><code>workspace</code></td><td>no</td><td>Fixture folder copied in as the starting workspace. Default: empty folder.</td></tr>
+  <tr><td><code>checks</code></td><td>yes</td><td>At least one check. See <a href="checks.html">Checks</a>.</td></tr>
+</table>
+
+<h2 id="validation">Validation</h2>
+<p><code>touchstone validate [path]</code> checks a suite file and prints <code>ok</code> if it is valid. <code>touchstone run</code> runs the same checks before starting any container. Any error gives exit code 2 and lists every error with its YAML line. Path default: <code>./touchstone.yaml</code>.</p>
+<ul>
+  <li>Unknown fields are errors.</li>
+  <li>Paths are relative to <code>touchstone.yaml</code> and must exist.</li>
+  <li>Checks may only name skills and MCP servers defined in the suite.</li>
+</ul>
+<p>Only <code>touchstone run</code> also checks the environment: every <code>${NAME}</code> must be set in the host env.</p>
+
+<h2>Acceptance criteria</h2>
+<ul class="ac">
+  <li id="AC-SUITE-1"><strong>AC-SUITE-1</strong> A suite with only <code>targets</code> and <code>cases</code> runs every case 3 times per target and needs 2 passes.</li>
+  <li id="AC-SUITE-2"><strong>AC-SUITE-2</strong> A suite with an unknown field fails with exit code 2 and names the field and its line.</li>
+  <li id="AC-SUITE-3"><strong>AC-SUITE-3</strong> A suite with two errors reports both, not just the first.</li>
+  <li id="AC-SUITE-4"><strong>AC-SUITE-4</strong> A suite with no skills and no MCP servers fails validation.</li>
+  <li id="AC-SUITE-5"><strong>AC-SUITE-5</strong> An MCP server with both <code>command</code> and <code>url</code>, or neither, fails validation.</li>
+  <li id="AC-SUITE-6"><strong>AC-SUITE-6</strong> A check naming an undefined skill or MCP server fails validation.</li>
+  <li id="AC-SUITE-7"><strong>AC-SUITE-7</strong><br>
+    <b>Given</b> a suite using <code>${WEATHER_KEY}</code><br>
+    <b>When</b> <code>WEATHER_KEY</code> is not set on the host<br>
+    <b>Then</b> <code>touchstone run</code> exits 2 naming <code>WEATHER_KEY</code>, and no container starts</li>
+  <li id="AC-SUITE-8"><strong>AC-SUITE-8</strong> A case without <code>workspace</code> starts in an empty workspace.</li>
+  <li id="AC-SUITE-9"><strong>AC-SUITE-9</strong> <code>min_passes: 5</code> with <code>runs: 3</code> needs 3 passes.</li>
+  <li id="AC-SUITE-10"><strong>AC-SUITE-10</strong> <code>touchstone validate</code> on a valid suite prints <code>ok</code>, exits 0, and starts no container.</li>
+  <li id="AC-SUITE-11"><strong>AC-SUITE-11</strong> <code>touchstone validate</code> on a suite with two errors exits 2 and lists both with their lines.</li>
+  <li id="AC-SUITE-12"><strong>AC-SUITE-12</strong> <code>touchstone validate</code> on a suite using an unset <code>${WEATHER_KEY}</code> exits 0.</li>
+</ul>
+</body>
+</html>

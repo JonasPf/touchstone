@@ -1,0 +1,25 @@
+#:schema https://fnox.jdx.dev/schema.json
+# Developer secrets, used only by `mise run smoke`. Set each with `fnox set NAME`.
+default_provider = "keychain"
+
+[providers.keychain]
+type = "keychain"
+service = "touchstone"
+
+# claude-code smoke targets: set one of the two. touchstone passes whichever is set, and
+# stops before any run if neither is set and ~/.claude/.credentials.json doesn't exist.
+[secrets.CLAUDE_CODE_OAUTH_TOKEN]
+description = "Claude subscription token, from `claude setup-token`"
+if_missing = "ignore"
+provider = "keychain"
+value = "CLAUDE_CODE_OAUTH_TOKEN"
+
+[secrets.ANTHROPIC_API_KEY]
+description = "Anthropic API key (billed per token)"
+if_missing = "ignore"
+
+[secrets.OPENROUTER_API_KEY]
+description = "opencode smoke targets (openrouter/... models) and the judge for rubric checks"
+if_missing = "error"
+provider = "keychain"
+value = "OPENROUTER_API_KEY"

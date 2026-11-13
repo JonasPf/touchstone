@@ -1,0 +1,7 @@
+{"type":"tool_call","id":"toolu_01","tool":"shell","input":{"command":"curl wttr.in/Oslo","description":"Fetch weather"},"mcp":null,"skill":null}
+{"type":"tool_result","id":"toolu_01","output":"curl: (6) Could not resolve host","is_error":true}
+{"type":"tool_call","id":"toolu_02","tool":"execute","input":{"code":"const a = await tools.weather.alerts({ region: \"Oslo\" });\nreturn a;"},"mcp":null,"skill":null}
+{"type":"tool_call","id":"toolu_02.1","tool":"weather.alerts","input":{"region":"Oslo"},"mcp":{"server":"weather","tool":"alerts"},"skill":null}
+{"type":"tool_result","id":"toolu_02","output":"No alerts.","is_error":false}
+{"type":"message","role":"assistant","text":"There are no weather alerts for Oslo."}
+{"type":"usage","input_tokens":910,"output_tokens":30}

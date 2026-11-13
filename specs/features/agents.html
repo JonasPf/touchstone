@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>Agents</h1>
+<p>touchstone drives two coding agent CLIs through one adapter each, so the same case means the same thing on every agent.</p>
+
+<h2>Targets</h2>
+<ul>
+  <li>Format: <code>agent:model</code>. Split at the first <code>:</code>.</li>
+  <li>Agents: <code>claude-code</code> (Claude Code) and <code>opencode</code> (OpenCode 2; OpenCode 1 is not supported). Any other agent is a validation error.</li>
+  <li>touchstone passes <code>model</code> to the agent as is and does not check it. An unknown model makes the agent fail, so the run errors.</li>
+</ul>
+
+<h2 id="auth">Auth</h2>
+<p>Each agent authenticates with env vars, a stored login, or both (see <a href="../adr/0004-agent-auth.html">ADR 0004</a>).</p>
+<table>
+  <tr><th>Agent</th><th>Env vars passed</th><th>Stored login</th></tr>
+  <tr><td><code>claude-code</code></td><td><code>ANTHROPIC_API_KEY</code>, <code>CLAUDE_CODE_OAUTH_TOKEN</code></td><td><code>~/.claude/.credentials.json</code>, copied into the container.</td></tr>
+  <tr><td><code>opencode</code></td><td><code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>OPENROUTER_API_KEY</code></td><td>Logins from <code>opencode auth login</code>: touchstone runs <code>opencode auth export</code> on the host and feeds the output to <code>opencode auth import</code> in the container. Needs OpenCode 2 on the host; with no <code>opencode</code> on the <code>PATH</code>, or OpenCode 1, there is no stored login.</td></tr>
+</table>
+<ul>
+  <li>touchstone passes only the env vars that are set on the host, and copies only a stored login that exists.</li>
+  <li>A target whose agent has none of its env vars and no stored login fails setup (exit 2) with a message naming what is missing.</li>
+  <li>On macOS, Claude Code keeps its login in the Keychain, not in a file. Users there set <code>CLAUDE_CODE_OAUTH_TOKEN</code> (from <code>claude setup-token</code>) or <code>ANTHROPIC_API_KEY</code>.</li>
+  <li>How env vars and files enter the container: <a href="sandbox.html">Sandbox</a>.</li>
+</ul>
+
+<h2>Adapter duties</h2>
+<p>For each run, the adapter:</p>
+<ol>
+  <li>Installs the suite's skills and MCP servers into the agent's user-level config in the container, never into the workspace.</li>
+  <li>Starts the agent in non-interactive mode, with the target's model, all permission prompts auto-approved, and JSON event output.</li>
+  <li>Sends the case prompt as the only user message.</li>
+  <li>Converts the agent's event output into the common transcript.</li>
+</ol>
+<p>Because nothing is installed in the workspace, the workspace diff shows only the agent's changes.</p>
+<table>
+  <tr><th>Agent</th><th>Skills folder</th><th>MCP config</th><th>Command</th></tr>
+  <tr><td><code>claude-code</code></td><td><code>~/.claude/skills/&lt;name&gt;/</code></td><td><code>mcpServers</code> in <code>~/.claude.json</code></td><td><code>claude --print --model &lt;model&gt; --output-format stream-json --verbose --dangerously-skip-permissions &lt;prompt&gt;</code></td></tr>
+  <tr><td><code>opencode</code></td><td><code>~/.config/opencode/skills/&lt;name&gt;/</code></td><td><code>mcp.servers</code> in <code>~/.config/opencode/opencode.json</code></td><td>Starts <code>opencode serve</code> on <code>127.0.0.1</code>, waits until no MCP server is pending (at most 2 minutes), then runs <code>opencode run --server &lt;url&gt; --format json --auto --model &lt;model&gt; &lt;prompt&gt;</code>.</td></tr>
+</table>
+<p><code>${NAME}</code> values are filled in when the MCP config is written.</p>
+<p>OpenCode starts MCP servers in the background and doesn't wait for them before its first model call, so a server that <code>npx</code> or <code>uvx</code> still has to download would miss the first turn. The wait makes every server connected or failed before the agent starts; the status goes to the agent's stderr.</p>
+
+<h2 id="transcript">Transcript</h2>
+<p>The common transcript is a list of events, one JSON object per line.</p>
+<table>
+  <tr><th>Event</th><th>Fields</th></tr>
+  <tr><td><code>message</code></td><td><code>role</code> (<code>assistant</code> or <code>user</code>), <code>text</code></td></tr>
+  <tr><td><code>tool_call</code></td><td><code>id</code>, <code>tool</code> (agent's native name), <code>input</code>, <code>mcp</code> (<code>{server, tool}</code> or null), <code>skill</code> (name or null)</td></tr>
+  <tr><td><code>tool_result</code></td><td><code>id</code> (of the call), <code>output</code>, <code>is_error</code></td></tr>
+  <tr><td><code>usage</code></td><td><code>input_tokens</code>, <code>output_tokens</code> (totals for the run, if the agent reports them). Input includes cache reads and writes; output includes reasoning.</td></tr>
+</table>
+<ul>
+  <li><b>First event:</b> a <code>message</code> with role <code>user</code> holding the case prompt.</li>
+  <li><b>Agent-reported errors:</b> an error the agent reports in its event output (Claude Code's <code>result</code> with <code>is_error</code>, OpenCode's <code>error</code> event) makes the run's status <code>error</code>, even if the agent exits 0.</li>
+  <li><b>MCP calls:</b> the adapter maps each agent's native MCP tool name to <code>{server, tool}</code> using the suite's server names.</li>
+  <li><b>OpenCode code mode:</b> OpenCode doesn't offer MCP tools as tools. The model calls its <code>execute</code> tool with code, and the event lists the MCP calls that code made. Each becomes its own <code>tool_call</code> after the <code>execute</code> call, with id <code>&lt;execute id&gt;.&lt;n&gt;</code> and tool <code>&lt;server&gt;.&lt;tool&gt;</code>.</li>
+  <li><b>Skill loads:</b> a <code>tool_call</code> sets <code>skill</code> when it invokes the agent's skill tool for that skill, or reads that skill's <code>SKILL.md</code>.</li>
+  <li><b>Final message:</b> the last <code>message</code> with role <code>assistant</code>.</li>
+</ul>
+
+<h2>Acceptance criteria</h2>
+<ul class="ac">
+  <li id="AC-AGENT-1"><strong>AC-AGENT-1</strong> Target <code>opencode:openrouter/qwen3-coder</code> runs agent <code>opencode</code> with model <code>openrouter/qwen3-coder</code>.</li>
+  <li id="AC-AGENT-2"><strong>AC-AGENT-2</strong> Target <code>gemini:pro</code> fails validation naming the unknown agent.</li>
+  <li id="AC-AGENT-3"><strong>AC-AGENT-3</strong> An <code>opencode</code> target with none of its env vars and no stored OpenCode login fails setup with exit 2, naming all of them and <code>opencode auth export</code>.</li>
+  <li id="AC-AGENT-4"><strong>AC-AGENT-4</strong> An <code>opencode</code> target whose only auth is a stored OpenCode login runs, with that login imported in its container.</li>
+  <li id="AC-AGENT-5"><strong>AC-AGENT-5</strong> For each agent, the suite's skills and MCP servers are available to the agent, and the workspace diff of a run where the agent changes nothing is empty.</li>
+  <li id="AC-AGENT-6"><strong>AC-AGENT-6</strong> For each agent, a recorded event stream converts to a transcript with the same messages, tool calls, results, and token totals.</li>
+  <li id="AC-AGENT-7"><strong>AC-AGENT-7</strong> For each agent, a call to tool <code>forecast</code> on server <code>weather</code> appears in the transcript with <code>mcp: {server: "weather", tool: "forecast"}</code>.</li>
+  <li id="AC-AGENT-8"><strong>AC-AGENT-8</strong> For each agent, a skill load appears in the transcript with <code>skill</code> set to the skill's name.</li>
+  <li id="AC-AGENT-9"><strong>AC-AGENT-9</strong> An agent that exits non-zero gives the run status <code>error</code> with the agent's last 20 lines of stderr.</li>
+</ul>
+</body>
+</html>

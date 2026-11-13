@@ -1,0 +1,4 @@
+{"type":"tool_call","id":"toolu_01","tool":"read","input":{"path":"/home/agent/.config/opencode/skills/csv-tools/SKILL.md"},"mcp":null,"skill":"csv-tools"}
+{"type":"tool_result","id":"toolu_01","output":"Read file /home/agent/.config/opencode/skills/csv-tools/SKILL.md, lines 1-4\n1: ---\n2: name: csv-tools\n3: ---\n4: # CSV tools","is_error":false}
+{"type":"message","role":"assistant","text":"Done."}
+{"type":"usage","input_tokens":10,"output_tokens":2}

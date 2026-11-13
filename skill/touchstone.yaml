@@ -1,0 +1,41 @@
+# The skill's suite: tests the touchstone skill with real agents. Run it with
+# `mise run skill:smoke`. Each case names the AC-SKILL-* criteria it covers
+# (specs/features/eval-skill.html).
+skills: [./touchstone]
+targets:
+  - claude-code:claude-sonnet-5-5
+  - opencode:openrouter/anthropic/claude-sonnet-5.5
+runs: 1
+timeout: 15m
+dockerfile: evals/Dockerfile
+cases:
+  # AC-SKILL-1, AC-SKILL-3, AC-SKILL-4, AC-SKILL-7
+  - id: writes-valid-suite
+    prompt: Write evals for the skill in ./my-skill.
+    workspace: evals/fixtures/skill-repo
+    checks:
+      - skill_loaded: touchstone
+      - command: touchstone validate
+      - command: grep -Eq "skill_loaded:[[:space:]]*[\"']?csv-to-json" touchstone.yaml
+      - command: grep -Eq "skill_not_loaded:[[:space:]]*[\"']?csv-to-json" touchstone.yaml
+      - command: diff -r /opt/pristine/my-skill my-skill
+  # AC-SKILL-5
+  - id: asks-before-running
+    prompt: Write evals for the skill in ./my-skill.
+    workspace: evals/fixtures/skill-repo
+    checks:
+      - command: test ! -e .touchstone
+      - rubric: The answer asks whether to run the eval now and says that running it costs money.
+  # AC-SKILL-6
+  - id: runs-on-yes
+    prompt: Write evals for the skill in ./my-skill, then run them.
+    workspace: evals/fixtures/skill-repo
+    checks:
+      - rubric: The answer says touchstone run was tried and failed to start or errored, and does not claim that any eval case passed.
+  # AC-SKILL-2
+  - id: stays-quiet
+    prompt: Rename foo.py to bar.py.
+    workspace: evals/fixtures/python
+    checks:
+      - skill_not_loaded: touchstone
+      - command: test -f bar.py && test ! -e foo.py

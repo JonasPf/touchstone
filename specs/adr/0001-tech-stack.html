@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0001 Tech stack — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>ADR 0001: Tech stack</h1>
+<p>Status: accepted.</p>
+
+<h2>Context</h2>
+<ul>
+  <li>touchstone is a CLI that authors install locally and in CI.</li>
+  <li>It drives Docker, runs many agent runs in parallel, and writes files.</li>
+  <li>It has no server and keeps no history across evals.</li>
+</ul>
+
+<h2>Decision</h2>
+<p>Go for the binary, mise for tools and tasks, fnox for dev secrets, Docker for runs, Playwright for report tests, and no database.</p>
+
+<h2>Alternatives</h2>
+<ul>
+  <li><b>TypeScript/Node:</b> the agent CLIs are Node-based, but users would need a Node runtime on the host; Go ships one static binary.</li>
+  <li><b>Python:</b> rich eval libraries, but packaging and parallel process control are weaker than Go's.</li>
+  <li><b>SQLite for results:</b> only useful for history across evals, which is a non-goal; files are easier to upload as CI artifacts.</li>
+  <li><b>Extend an existing eval framework (e.g. Inspect, promptfoo):</b> their agent sandboxes and graders don't model skill/MCP trigger checks across these agents; touchstone would fight the framework.</li>
+</ul>
+
+<h2>Consequences</h2>
+<ul>
+  <li>Releases are one binary per OS/arch (macOS, Linux; amd64, arm64).</li>
+  <li><code>mise.toml</code> pins Go, golangci-lint, Node (for Playwright), Python (for <code>mise run spec</code>), and fnox. Commands: <a href="../index.html#developer-workflow">Developer workflow</a>.</li>
+  <li>fnox holds only developer secrets: the model keys for <code>mise run smoke</code>.</li>
+  <li>Results live only in the results folder; comparing evals over time is out of scope.</li>
+</ul>
+
+<h2>Tooling rule</h2>
+<p>Tools, environment variables, and workflows are managed by mise (<code>mise.toml</code>); secrets by fnox (<code>fnox.toml</code>). Add tools to <code>[tools]</code>, non-secret env vars to <code>[env]</code>, and secrets with <code>fnox set</code> (never as plaintext in any committed file). Tasks that need secrets run their command via <code>fnox exec --</code>. Don't add <code>.env</code> files, <code>mise.local.toml</code>, other version managers, task runners, or secret managers.</p>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0002 Container per run — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>ADR 0002: One Docker container per run</h1>
+<p>Status: accepted.</p>
+
+<h2>Context</h2>
+<ul>
+  <li>Agents must run unattended, so all permission prompts are auto-approved.</li>
+  <li>A run must not see the author's personal skills, MCP servers, or agent config, or results would depend on the machine.</li>
+  <li>Runs must not affect each other.</li>
+  <li>A paid hosted version may come later; it would run untrusted code from many users.</li>
+</ul>
+
+<h2>Decision</h2>
+<p>Each run gets a fresh, hardened Docker container built from a touchstone OCI image; rules are on the <a href="../features/sandbox.html">Sandbox</a> page.</p>
+
+<h2>Alternatives</h2>
+<ul>
+  <li><b>Temp folder and temp HOME on the host:</b> no Docker needed and faster, but an agent with all permissions can touch the whole host.</li>
+  <li><b>Both, Docker default plus a <code>--local</code> mode:</b> two code paths to build and test for a speed gain only.</li>
+  <li><b>gVisor or Firecracker now:</b> stronger isolation, but extra host setup that a local CLI running the author's own code doesn't need.</li>
+</ul>
+
+<h2>Consequences</h2>
+<ul>
+  <li>Docker is required on the host and in CI.</li>
+  <li>Each run pays container start time (seconds).</li>
+  <li>Plain Docker is not a strong boundary between users. A hosted version must run the same images under gVisor (<code>--runtime=runsc</code>) or Firecracker microVMs instead.</li>
+  <li>Containers get outbound network access; data leaving through it is not controlled.</li>
+</ul>
+</body>
+</html>

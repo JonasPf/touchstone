@@ -1,0 +1,4 @@
+{"type":"tool_call","id":"toolu_01","tool":"skill","input":{"id":"csv-tools"},"mcp":null,"skill":"csv-tools"}
+{"type":"tool_result","id":"toolu_01","output":"<skill_content name=\"csv-tools\">\n# Skill: csv-tools\n\n# CSV tools\nConvert CSV files to JSON.\n</skill_content>","is_error":false}
+{"type":"message","role":"assistant","text":"Converted data.csv to data.json."}
+{"type":"usage","input_tokens":100,"output_tokens":12}

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checks — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>Checks</h1>
+<p>Checks decide whether a finished run passed. A run passes only if every one of its checks passes.</p>
+
+<h2>Check types</h2>
+<p>Each check is a one-key map in the case's <code>checks</code> list.</p>
+<table>
+  <tr><th>Check</th><th>Passes when</th></tr>
+  <tr><td><code>command: &lt;shell&gt;</code></td><td>The command exits 0. It runs with <code>sh -c</code> in the workspace, in the run's container, after the agent stops.<br>Example: <code>command: test -f bar.py</code> passes if the agent created <code>bar.py</code>.</td></tr>
+  <tr><td><code>skill_loaded: &lt;skill&gt;</code></td><td>The transcript shows the agent loaded the skill.</td></tr>
+  <tr><td><code>skill_not_loaded: &lt;skill&gt;</code></td><td>The transcript shows no load of the skill.</td></tr>
+  <tr><td><code>mcp_called: &lt;server&gt;[.&lt;tool&gt;]</code></td><td>The transcript has at least one call to that tool, or to any tool of that server if no tool is given.</td></tr>
+  <tr><td><code>mcp_not_called: &lt;server&gt;[.&lt;tool&gt;]</code></td><td>The transcript has no such call.</td></tr>
+  <tr><td><code>rubric: &lt;text&gt;</code></td><td>The judge decides the run meets the rubric.</td></tr>
+</table>
+<ul>
+  <li>Skill loads and MCP calls are read from the common transcript, so they mean the same for every agent. See <a href="agents.html#transcript">Transcript</a>.</li>
+  <li>A <code>command</code> check gets 60 seconds. Longer counts as fail.</li>
+  <li>A run that errored or timed out skips its checks; its status is <code>error</code> or <code>fail</code> (see <a href="run.html#status">Run status</a>).</li>
+</ul>
+
+<h2>Example</h2>
+<p>A case for a skill that teaches the agent to convert CSV to JSON. All three checks must pass.</p>
+<pre><code>cases:
+  - id: csv-to-json
+    prompt: Convert data.csv to data.json, one object per row.
+    workspace: fixtures/csv
+    checks:
+      - skill_loaded: csv-tools
+      - command: test -f data.json
+      - command: python -c "import json; d=json.load(open('data.json')); assert len(d)==3 and d[0]['name']=='Ada'"</code></pre>
+<ul>
+  <li><code>command</code> checks test the files the agent left in the workspace: existence, content, or the result of running them.</li>
+  <li><code>command</code> checks can't see what the agent said or which tools it used. Use <code>rubric</code> for the answer, and <code>skill_loaded</code> or <code>mcp_called</code> for tool use.</li>
+</ul>
+
+<h2 id="judge">Judge</h2>
+<p>touchstone grades <code>rubric</code> checks by calling JEV through OpenRouter's Decisions API from the host (see <a href="../adr/0003-jev-judge-via-openrouter.html">ADR 0003</a>).</p>
+<ul>
+  <li>Model: <code>typesafe/jev-1.14</code>, pinned per touchstone release. Not configurable.</li>
+  <li>Endpoint: <code>POST https://openrouter.ai/api/alpha/decisions</code>. Host env var <code>TOUCHSTONE_JUDGE_URL</code> replaces it; e2e tests use it to point at a local fake.</li>
+  <li>Key: host env var <code>OPENROUTER_API_KEY</code>. Required only if the suite has a <code>rubric</code> check.</li>
+  <li>State sent: <code>prompt</code> (the case prompt), <code>final_message</code> (the agent's final message), and <code>workspace_diff</code>, redacted like result files (see <a href="sandbox.html#redaction">Redaction</a>).</li>
+  <li>Question: one yes/no condition question (JEV's <code>noul</code> type) whose instructions are the rubric text.</li>
+  <li><code>p_pass</code>: the probability JEV returns that the condition holds.</li>
+  <li>Verdict: pass if <code>p_pass</code> is at least 0.5.</li>
+  <li><code>p_pass</code> is stored with the check result and shown in the report.</li>
+  <li>One judge call per <code>rubric</code> check per run. A failed call is retried twice; then the run's status is <code>error</code>.</li>
+</ul>
+
+<h3>Example</h3>
+<p>A case for a weather MCP server. The answer can't be checked with a command, so a rubric grades it.</p>
+<pre><code>cases:
+  - id: forecast
+    prompt: What's the weather in Oslo?
+    checks:
+      - mcp_called: weather.forecast
+      - rubric: The answer gives the temperature in °C and says the sky is overcast.</code></pre>
+<ul>
+  <li>The judge sees the prompt, the agent's final message, and the workspace diff. The answer "It's 5°C and overcast in Oslo." passes. "It's 41°F and overcast in Oslo." fails.</li>
+  <li>Write a rubric as one statement that is true or false. Not "Is the answer good?", but "The answer names the city and gives a temperature."</li>
+  <li>Use a <code>command</code> check when a command can decide. Use a rubric only for what a command can't see, such as the wording of an answer.</li>
+</ul>
+
+<h2>Acceptance criteria</h2>
+<ul class="ac">
+  <li id="AC-CHECK-1"><strong>AC-CHECK-1</strong> <code>command: test -f bar.py</code> passes when the agent created <code>bar.py</code> in the workspace, and fails otherwise.</li>
+  <li id="AC-CHECK-2"><strong>AC-CHECK-2</strong> A <code>command</code> check running longer than 60 seconds fails.</li>
+  <li id="AC-CHECK-3"><strong>AC-CHECK-3</strong> For each agent, <code>skill_loaded</code> passes on a recorded transcript where the agent loads the skill, and fails on one where it doesn't.</li>
+  <li id="AC-CHECK-4"><strong>AC-CHECK-4</strong> For each agent, <code>mcp_called: weather.forecast</code> passes on a recorded transcript calling that tool, and fails on one calling only <code>weather.alerts</code>.</li>
+  <li id="AC-CHECK-5"><strong>AC-CHECK-5</strong> <code>mcp_called: weather</code> passes when the agent calls any tool of the <code>weather</code> server.</li>
+  <li id="AC-CHECK-6"><strong>AC-CHECK-6</strong> <code>skill_not_loaded</code> and <code>mcp_not_called</code> give the opposite result of their positive checks on the same transcript.</li>
+  <li id="AC-CHECK-7"><strong>AC-CHECK-7</strong> A <code>rubric</code> check passes when JEV returns a probability of 0.5 or more, and fails below 0.5.</li>
+  <li id="AC-CHECK-8"><strong>AC-CHECK-8</strong> The judge request uses model <code>typesafe/jev-1.14</code>, has the prompt, final message, and workspace diff in its state, and one <code>noul</code> question with the rubric as instructions.</li>
+  <li id="AC-CHECK-9"><strong>AC-CHECK-9</strong><br>
+    <b>Given</b> a suite with a <code>rubric</code> check<br>
+    <b>When</b> <code>OPENROUTER_API_KEY</code> is not set<br>
+    <b>Then</b> <code>touchstone run</code> exits 2 before starting any container</li>
+  <li id="AC-CHECK-10"><strong>AC-CHECK-10</strong> When the judge call fails 3 times in a row, the run's status is <code>error</code>.</li>
+  <li id="AC-CHECK-11"><strong>AC-CHECK-11</strong> A run with one failing check and two passing checks fails.</li>
+</ul>
+</body>
+</html>

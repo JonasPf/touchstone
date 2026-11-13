@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report mock — touchstone spec</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#5f6368; --bg:#fff; --panel:#f5f6f8; --border:#d9dce1; --pass:#1a7f37; --fail:#c62828; --err:#b26a00; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e8e8ea; --muted:#a0a4ab; --bg:#16171a; --panel:#202227; --border:#3a3d44; --pass:#4cc26a; --fail:#ff6b6b; --err:#f0a840; } }
+  body { margin:0; padding:1.5rem clamp(1.5rem, 6vw, 3rem) 3rem; font:15px/1.5 system-ui,sans-serif; color:var(--fg); background:var(--bg); }
+  .wrap { max-width:1000px; margin:0; }
+  .mocknote { color:var(--muted); font-size:.85rem; margin-bottom:1rem; }
+  header { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; align-items:baseline; border-bottom:1px solid var(--border); padding-bottom:.8rem; }
+  header h1 { margin:0; font-size:1.4rem; }
+  .badge { font-weight:700; padding:.1rem .5rem; border-radius:4px; color:#fff; }
+  .badge.fail { background:var(--fail); } .badge.pass { background:var(--pass); }
+  .meta { color:var(--muted); font-size:.9rem; }
+  .scroll { margin-top:1rem; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; min-width:520px; }
+  th, td { border:1px solid var(--border); padding:.45rem .6rem; text-align:left; }
+  th { background:var(--panel); font-weight:600; }
+  td.cell { cursor:pointer; font-variant-numeric:tabular-nums; }
+  td.cell.pass { color:var(--pass); }
+  td.cell.fail { color:var(--fail); font-weight:700; background:color-mix(in srgb, var(--fail) 10%, transparent); }
+  td.cell.selected { outline:2px solid var(--fg); outline-offset:-2px; }
+  section.detail { margin-top:1.5rem; }
+  .run { border:1px solid var(--border); border-radius:6px; margin:.6rem 0; }
+  .run summary { padding:.5rem .7rem; cursor:pointer; display:flex; flex-wrap:wrap; gap:.3rem 1rem; }
+  .st { font-weight:700; } .st.pass { color:var(--pass); } .st.fail { color:var(--fail); } .st.error { color:var(--err); }
+  .run .body { padding:.2rem .9rem .9rem; border-top:1px solid var(--border); }
+  ul.checks { list-style:none; padding:0; margin:.5rem 0; }
+  ul.checks li { padding:.15rem 0; } ul.checks code { font-size:.88rem; }
+  h4 { margin:.9rem 0 .3rem; font-size:.95rem; }
+  .ev { font:13px/1.45 ui-monospace,Menlo,monospace; background:var(--panel); border-radius:4px; padding:.35rem .5rem; margin:.25rem 0; white-space:pre-wrap; }
+  .ev details summary { cursor:pointer; color:var(--muted); }
+  pre.diff { font:13px/1.45 ui-monospace,Menlo,monospace; background:var(--panel); padding:.6rem; border-radius:4px; overflow-x:auto; margin:0; }
+  .add { color:var(--pass); } .del { color:var(--fail); }
+</style>
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+<p class="mocknote">UI mock for <a href="../features/results.html">Results → HTML report</a>. Static sample data.</p>
+
+<header>
+  <h1>touchstone report</h1>
+  <span class="badge fail">FAIL</span>
+  <span class="meta">1 of 6 failed · started 2026-11-12 21:04:55 UTC · 6m 12s · ./touchstone.yaml</span>
+</header>
+
+
+<div class="scroll">
+<table id="matrix">
+  <tr><th>Case</th><th>claude-code:claude-sonnet-5-5</th><th>claude-code:claude-haiku-5-5</th><th>opencode:openrouter/qwen3-coder</th></tr>
+  <tr><th>forecast</th><td class="cell pass">3/3 pass</td><td class="cell pass">2/3 pass</td><td class="cell fail selected">1/3 FAIL</td></tr>
+  <tr><th>no-trigger</th><td class="cell pass">2/3 pass</td><td class="cell pass">3/3 pass</td><td class="cell pass">3/3 pass</td></tr>
+</table>
+</div>
+
+<section class="detail">
+  <h2>forecast · opencode:openrouter/qwen3-coder <span class="meta">needs 2 of 3</span></h2>
+
+  <details class="run" open>
+    <summary><span class="st fail">fail</span><span>Run 1</span><span class="meta">48s · 18.2k in / 1.1k out</span><span class="meta">rubric failed</span></summary>
+    <div class="body">
+      <ul class="checks">
+        <li>✓ <code>mcp_called: weather.forecast</code></li>
+        <li>✗ <code>rubric: Gives the temperature in °C</code> <span class="meta">p_pass 0.12</span></li>
+      </ul>
+      <h4>Transcript</h4>
+      <div class="ev">user: What's the weather in Oslo?</div>
+      <div class="ev"><details><summary>tool_call weather.forecast {"city":"Oslo"}</summary>result: {"temp_f": 41, "sky": "overcast"}</details></div>
+      <div class="ev">assistant: It's 41°F and overcast in Oslo right now.</div>
+      <h4>Workspace diff</h4>
+      <pre class="diff">(no changes)</pre>
+    </div>
+  </details>
+
+  <details class="run">
+    <summary><span class="st pass">pass</span><span>Run 2</span><span class="meta">39s · 16.9k in / 0.9k out</span></summary>
+    <div class="body">
+      <ul class="checks">
+        <li>✓ <code>mcp_called: weather.forecast</code></li>
+        <li>✓ <code>rubric: Gives the temperature in °C</code> <span class="meta">p_pass 0.94</span></li>
+      </ul>
+    </div>
+  </details>
+
+  <details class="run">
+    <summary><span class="st error">error</span><span>Run 3</span><span class="meta">3s</span><span class="meta">agent exited 1: model not found</span></summary>
+    <div class="body">
+      <h4>Agent stderr (last lines)</h4>
+      <pre class="diff">Error: provider returned 404 for model openrouter/qwen3-coder</pre>
+    </div>
+  </details>
+</section>
+
+<section class="detail">
+  <h2>Example diff view <span class="meta">(from a different case)</span></h2>
+  <pre class="diff"><span class="del">--- a/foo.py</span>
+<span class="add">+++ b/bar.py</span>
+ def main():
+     print("hi")</pre>
+</section>
+</div>
+</body>
+</html>

@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Stub agent CLI for touchstone e2e tests, installed as both `claude` and `opencode`.
+
+It writes events in the format of the agent it poses as. As opencode it also answers the
+`serve`, `mcp list`, and `auth import` commands touchstone's OpenCode adapter uses; the
+import is saved to ~/.local/share/opencode/imported-auth.json. The prompt is a script,
+one directive per line:
+
+  replay <name>        print the recording /stub/recordings/<agent>/<name>.jsonl
+  say <text>           print an assistant message; $VARS are expanded, {host} is the hostname
+  sh <command>         run a shell command in the workspace; its output goes to stderr
+  sleep <seconds>      wait
+  exit <code>          stop with that exit code
+  check-config <skill,...> <server,...>
+                       check the skills and MCP servers are installed in the agent's
+                       user config, and start each stdio server with an MCP handshake
+"""
+import json
+import os
+import queue
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+PROG = os.path.basename(sys.argv[0])
+AGENT = "claude-code" if PROG == "claude" else "opencode"
+HOME = os.path.expanduser("~")
+
+
+def emit(obj):
+    print(json.dumps(obj), flush=True)
+
+
+def say(text):
+    if AGENT == "claude-code":
+        emit({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": text}]}})
+    else:
+        emit({"type": "text", "part": {"type": "text", "text": text}})
+
+
+def fail(msg, code=3):
+    print("stub: " + msg, file=sys.stderr, flush=True)
+    sys.exit(code)
+
+
+def handshake(name, cmd, env):
+    """Start a stdio MCP server and wait for its reply to initialize."""
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr,
+                            env={**os.environ, **env}, cwd=HOME)
+    req = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+           "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                      "clientInfo": {"name": "touchstone-stub", "version": "1"}}}
+    proc.stdin.write((json.dumps(req) + "\n").encode())
+    proc.stdin.flush()
+    lines = queue.Queue()
+    threading.Thread(target=lambda: [lines.put(l) for l in proc.stdout], daemon=True).start()
+    deadline = time.time() + 240
+    try:
+        while time.time() < deadline:
+            try:
+                line = lines.get(timeout=1)
+            except queue.Empty:
+                if proc.poll() is not None:
+                    fail(f"MCP server {name} exited with {proc.returncode}")
+                continue
+            try:
+                msg = json.loads(line)
+            except ValueError:
+                continue
+            if msg.get("id") == 1 and "result" in msg:
+                return msg["result"].get("serverInfo", {}).get("name", "?")
+        fail(f"MCP server {name} did not answer initialize")
+    finally:
+        proc.kill()
+
+
+def check_config(skills, servers):
+    if AGENT == "claude-code":
+        skills_dir = os.path.join(HOME, ".claude/skills")
+        cfg = json.load(open(os.path.join(HOME, ".claude.json")))["mcpServers"]
+        stdio = {n: ([c["command"]] + c["args"], c.get("env", {})) for n, c in cfg.items() if c["type"] == "stdio"}
+    else:
+        skills_dir = os.path.join(HOME, ".config/opencode/skills")
+        cfg = opencode_servers()
+        stdio = {n: (c["command"], c.get("environment", {})) for n, c in cfg.items() if c["type"] == "local"}
+    for s in filter(None, skills.split(",")):
+        if not os.path.isfile(os.path.join(skills_dir, s, "SKILL.md")):
+            fail(f"skill {s} is not installed in {skills_dir}")
+    found = []
+    for name in filter(None, servers.split(",")):
+        if name not in cfg:
+            fail(f"MCP server {name} is not configured")
+        if name in stdio:
+            found.append(f"{name}={handshake(name, *stdio[name])}")
+        else:
+            found.append(f"{name}=remote")
+    say("config ok: skills " + skills + "; mcp " + " ".join(found))
+
+
+def opencode_servers():
+    return json.load(open(os.path.join(HOME, ".config/opencode/opencode.json")))["mcp"]["servers"]
+
+
+def opencode_command(args):
+    """Answer the OpenCode commands other than run. Returns False for run."""
+    if args[:1] == ["serve"]:
+        return True
+    if args[:2] == ["mcp", "list"]:
+        servers = opencode_servers()
+        print("\n".join(f"✓ {n}  connected" for n in servers) or "No MCP servers configured")
+        return True
+    if args[:2] == ["auth", "import"]:
+        path = os.path.join(HOME, ".local/share/opencode/imported-auth.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            f.write(sys.stdin.read())
+        print("Imported credentials")
+        return True
+    return False
+
+
+def main():
+    args = sys.argv[1:]
+    print("stub argv: " + json.dumps([PROG] + args), file=sys.stderr, flush=True)
+    if AGENT == "opencode" and opencode_command(args):
+        return
+    for line in args[-1].splitlines():
+        cmd, _, rest = line.strip().partition(" ")
+        if cmd == "replay":
+            with open(f"/stub/recordings/{AGENT}/{rest}.jsonl") as f:
+                sys.stdout.write(f.read())
+                sys.stdout.flush()
+        elif cmd == "say":
+            say(os.path.expandvars(rest).replace("{host}", socket.gethostname()))
+        elif cmd == "sh":
+            subprocess.run(rest, shell=True, stdout=sys.stderr, check=False)
+        elif cmd == "sleep":
+            time.sleep(float(rest))
+        elif cmd == "exit":
+            sys.exit(int(rest))
+        elif cmd == "check-config":
+            parts = rest.split(" ")
+            check_config(parts[0] if parts else "", parts[1] if len(parts) > 1 else "")
+        elif cmd:
+            fail("unknown directive: " + line, 99)
+
+
+main()

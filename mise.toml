@@ -1,0 +1,75 @@
+# Tools and tasks for touchstone development. See specs/index.html#developer-workflow.
+[tools]
+go = "1.27.4"
+golangci-lint = "2.15.0"
+node = "22.23.5"     # Playwright report tests
+python = "3.13.18"   # mise run spec
+fnox = "1.48.0"
+
+[tasks.build]
+description = "Build the touchstone binary"
+run = "go build -o bin/touchstone ./cmd/touchstone"
+
+[tasks.run]
+description = "Run touchstone from source (args after --)"
+run = "go run ./cmd/touchstone"
+
+[tasks.lint]
+description = "Lint the code"
+run = "golangci-lint run ./..."
+
+[tasks.test]
+description = "Run unit tests"
+run = "go test ./..."
+
+[tasks.e2e]
+description = "Run e2e tests: real binary, real Docker, stub agents, fake OpenRouter"
+run = [
+  "npm ci --prefix e2e/report --no-audit --no-fund",
+  "cd e2e/report && npx playwright install chromium",
+  "go test -tags e2e -count=1 -timeout 40m ./e2e/",
+]
+
+[tasks.smoke]
+description = "Run touchstone's smoke suite with real agents and models (costs money)"
+depends = ["build"]
+run = "fnox exec -- bin/touchstone run smoke/touchstone.yaml"
+
+# The touchstone skill (skill/) is a separate product in this repo.
+[tasks."skill:check"]
+description = "Validate the skill's suite and check it covers every AC-SKILL criterion"
+run = """
+go run ./cmd/touchstone validate skill/touchstone.yaml
+missing=0
+for id in $(grep -o 'id="AC-SKILL-[0-9]*"' specs/features/eval-skill.html | sed 's/id="//; s/"//'); do
+  [ "$id" = AC-SKILL-8 ] && continue # covered by the validate above
+  grep -qw -- "$id" skill/touchstone.yaml || { echo "$id is not named in skill/touchstone.yaml"; missing=1; }
+done
+exit $missing
+"""
+
+[tasks."skill:smoke"]
+description = "Run the skill's suite with real agents and models (costs money)"
+depends = ["build"]
+run = [
+  "CGO_ENABLED=0 GOOS=linux GOARCH=$(go env GOARCH) go build -o skill/.build/touchstone ./cmd/touchstone",
+  "fnox exec -- bin/touchstone run skill/touchstone.yaml",
+]
+
+[tasks.bump-agents]
+description = "Pin the latest Claude Code and OpenCode 2; if a pin changed, run check and smoke (costs money)"
+run = "go run ./tools/bump-agents"
+
+[tasks.check]
+description = "Build, lint, test, e2e, skill:check: the pre-commit gate"
+run = [
+  { task = "build" },
+  { task = "lint" },
+  { task = "test" },
+  { task = "e2e" },
+  { task = "skill:check" },
+]
+
+[tasks.spec]
+description = "Serve ./specs at http://localhost:8000"
+run = "python -m http.server 8000 --directory specs"

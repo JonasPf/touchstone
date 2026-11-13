@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0004 Agent auth — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>ADR 0004: Agent auth via env vars and copied logins</h1>
+<p>Status: accepted.</p>
+
+<h2>Context</h2>
+<ul>
+  <li>Each agent needs credentials for its model provider inside the run's container.</li>
+  <li>Many authors use subscriptions whose login is stored by the agent, not an API key. Claude Code stores it in a file; OpenCode 2 in its database, readable through <code>opencode auth export</code>.</li>
+  <li>The container must not see the rest of the author's config or secrets.</li>
+</ul>
+
+<h2>Decision</h2>
+<p>touchstone passes each agent's known auth env vars and copies its one known stored login into the container: Claude Code's login file as a file, OpenCode's logins through <code>opencode auth export</code> on the host and <code>opencode auth import</code> in the container. The list is on the <a href="../features/agents.html#auth">Agents</a> page.</p>
+
+<h2>Alternatives</h2>
+<ul>
+  <li><b>Env vars only:</b> simpler and the same in CI, but subscription users would have to create API keys.</li>
+  <li><b>Mount the agent's config folder:</b> no copy step, but exposes all of the author's agent config and history to the run.</li>
+  <li><b>Copy OpenCode's database:</b> holds the logins, but also every session and its history.</li>
+</ul>
+
+<h2>Consequences</h2>
+<ul>
+  <li>Each adapter keeps a fixed list of env var names and one login source.</li>
+  <li>OpenCode logins need OpenCode 2 on the host. OpenCode 1 is not supported.</li>
+  <li>The agent in the container can read and use the author's credentials; acceptable because it is the author's own machine and account.</li>
+  <li>Result files are redacted so credentials don't leak into CI artifacts.</li>
+  <li>Claude Code on macOS keeps its login in the Keychain; users there need an env var instead.</li>
+</ul>
+</body>
+</html>

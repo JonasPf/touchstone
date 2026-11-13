@@ -1,0 +1,5 @@
+{"type":"message","role":"assistant","text":"Let me check the forecast."}
+{"type":"tool_call","id":"toolu_01","tool":"mcp__weather__forecast","input":{"city":"Oslo"},"mcp":{"server":"weather","tool":"forecast"},"skill":null}
+{"type":"tool_result","id":"toolu_01","output":"{\"temp_c\": 5, \"sky\": \"overcast\"}","is_error":false}
+{"type":"message","role":"assistant","text":"It's 5°C and overcast in Oslo."}
+{"type":"usage","input_tokens":4120,"output_tokens":45}

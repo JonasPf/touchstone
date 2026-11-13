@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sandbox — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>Sandbox</h1>
+<p>Every run happens in its own fresh Docker container, so an agent with all permissions cannot harm the host or see the author's personal config (see <a href="../adr/0002-container-per-run.html">ADR 0002</a>).</p>
+
+<h2>Container rules</h2>
+<ul>
+  <li>One new container per run. touchstone removes it when the run ends, also on error, timeout, or Ctrl-C.</li>
+  <li>Runs as a non-root user, <code>agent</code> (uid 1001), with home <code>/home/agent</code> and workspace <code>/workspace</code>.</li>
+  <li>All Linux capabilities dropped; no new privileges.</li>
+  <li>Root filesystem read-only. Writable: the workspace, the user's home (both volumes removed with the container), and <code>/tmp</code>.</li>
+  <li>Limits: 2 CPUs, 4 GB memory, 512 processes.</li>
+  <li>No host folders mounted and no Docker socket.</li>
+  <li>Outbound network allowed (agents need model APIs; MCP servers may need the internet). No ports published.</li>
+</ul>
+
+<h2>What enters the container</h2>
+<p>touchstone copies these in; nothing else from the host enters.</p>
+<table>
+  <tr><th>Item</th><th>Source</th></tr>
+  <tr><td>Workspace</td><td>The case's fixture folder, or an empty folder.</td></tr>
+  <tr><td>Skills</td><td>The suite's skill folders.</td></tr>
+  <tr><td>MCP config</td><td>The suite's servers, written in the agent's format.</td></tr>
+  <tr><td>Env vars</td><td>The agent's auth vars that are set on the host, plus vars named by <code>${NAME}</code> in the suite.</td></tr>
+  <tr><td>Stored login</td><td>The agent's stored login, if there is one (see <a href="agents.html#auth">Auth</a>): a login file readable only by the container user, or OpenCode logins imported before the agent starts.</td></tr>
+</table>
+<ul>
+  <li>The host env is never passed as a whole.</li>
+  <li><code>OPENROUTER_API_KEY</code> for the judge never enters a container (the judge runs on the host), unless an <code>opencode</code> target needs it for auth.</li>
+</ul>
+
+<h2 id="redaction">Redaction</h2>
+<ul>
+  <li>Before writing any result file, touchstone replaces each passed env var value with <code>[REDACTED:NAME]</code>. The judge key is redacted too.</li>
+  <li>The same applies to token values found in a copied login: string values of at least 8 characters under JSON keys containing <code>token</code>, <code>key</code>, <code>secret</code>, <code>access</code>, <code>refresh</code>, or <code>password</code>. <code>NAME</code> is the JSON key.</li>
+  <li>Values shorter than 4 characters are not redacted; replacing them would mangle the output.</li>
+  <li>The terminal's run reasons and the judge's input are redacted the same way.</li>
+</ul>
+
+<h2 id="images">Images</h2>
+<ul>
+  <li>One image per agent, built locally on first use from Dockerfiles inside the touchstone binary.</li>
+  <li>Each image has a pinned agent CLI version (per touchstone release; see <code>mise run bump-agents</code> in the <a href="../index.html#developer-workflow">Developer workflow</a>), plus git, Node, Python, and uv, so <code>npx</code> and <code>uvx</code> MCP servers work.</li>
+  <li>A suite's <code>dockerfile</code> adds layers on top of each agent image. It must start with <code>ARG BASE</code> and <code>FROM $BASE</code>. Its steps run as root; runs still use the non-root user.</li>
+  <li>The build context is the folder holding <code>touchstone.yaml</code>, so the <code>dockerfile</code> can <code>COPY</code> files from it. <code>.dockerignore</code> applies, and the <code>.touchstone/</code> results folder is never sent.</li>
+  <li>Every eval builds each image it needs. Docker's layer cache reuses every step whose Dockerfile line and copied files are unchanged, so an unchanged image builds in about a second and keeps its image ID.</li>
+  <li>Runs use the image ID from that build, so evals of other suites can't swap the image under them.</li>
+</ul>
+
+<h2>Acceptance criteria</h2>
+<ul class="ac">
+  <li id="AC-SANDBOX-1"><strong>AC-SANDBOX-1</strong> After an eval ends, by any path, no touchstone run container remains.</li>
+  <li id="AC-SANDBOX-2"><strong>AC-SANDBOX-2</strong> Inside a run, <code>id -u</code> is not 0, and writing to <code>/usr</code> fails.</li>
+  <li id="AC-SANDBOX-3"><strong>AC-SANDBOX-3</strong> Inside a run, a process using more than 4 GB of memory is killed.</li>
+  <li id="AC-SANDBOX-4"><strong>AC-SANDBOX-4</strong> Inside a run, the host's home folder and Docker socket are not reachable.</li>
+  <li id="AC-SANDBOX-5"><strong>AC-SANDBOX-5</strong><br>
+    <b>Given</b> host env var <code>UNRELATED_SECRET</code> is set and not named in the suite<br>
+    <b>When</b> a run's container lists its env<br>
+    <b>Then</b> <code>UNRELATED_SECRET</code> is absent</li>
+  <li id="AC-SANDBOX-6"><strong>AC-SANDBOX-6</strong> With a <code>rubric</code> check and only <code>claude-code</code> targets, <code>OPENROUTER_API_KEY</code> is absent inside the run's container.</li>
+  <li id="AC-SANDBOX-7"><strong>AC-SANDBOX-7</strong> When an agent prints the value of <code>ANTHROPIC_API_KEY</code>, every result file shows <code>[REDACTED:ANTHROPIC_API_KEY]</code> instead.</li>
+  <li id="AC-SANDBOX-8"><strong>AC-SANDBOX-8</strong> A stdio MCP server started with <code>npx</code> or <code>uvx</code> runs without a suite <code>dockerfile</code>.</li>
+  <li id="AC-SANDBOX-9"><strong>AC-SANDBOX-9</strong> A suite <code>dockerfile</code> that installs a tool makes that tool available in runs of every agent.</li>
+  <li id="AC-SANDBOX-10"><strong>AC-SANDBOX-10</strong> A second eval with unchanged Dockerfiles and copied files creates no new images: its runs use the same image IDs as the first.</li>
+  <li id="AC-SANDBOX-11"><strong>AC-SANDBOX-11</strong> A suite <code>dockerfile</code> with <code>COPY tool.sh /usr/local/bin/</code> installs the file <code>tool.sh</code> from the folder holding <code>touchstone.yaml</code>.</li>
+  <li id="AC-SANDBOX-12"><strong>AC-SANDBOX-12</strong> After <code>tool.sh</code> changes, with the <code>dockerfile</code> unchanged, the next eval's runs have the new <code>tool.sh</code>.</li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0005 Eval-writing skill — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>ADR 0005: Eval-writing skill, tested by touchstone</h1>
+<p>Status: accepted. Where the skill lives and how its suite gets touchstone are superseded by <a href="0006-skill-separate-product.html">ADR 0006</a>.</p>
+
+<h2>Context</h2>
+<ul>
+  <li>Writing a good suite (trigger and regression cases, fixtures, checks) takes effort; authors need help.</li>
+  <li>A skill is the natural way to give an agent that help.</li>
+  <li>touchstone exists to test skills, so it should test its own.</li>
+  <li>A real run costs model money, so an agent must not start one unasked.</li>
+</ul>
+
+<h2>Decision</h2>
+<p>Ship the skill as a folder in the repo and test it with the repo's own suite. Add <code>touchstone validate</code>, let a suite's <code>dockerfile</code> <code>COPY</code> from the suite folder, and have the skill ask before each real run. Behavior: <a href="../features/eval-skill.html">Eval-writing skill</a>.</p>
+
+<h2>Alternatives</h2>
+<ul>
+  <li><b><code>touchstone skill install</code>:</b> one command for authors, but per-agent install paths and more to build in v1.</li>
+  <li><b>Skill embedded in the binary:</b> always matches the CLI version, but needs an embed step and a command to print it.</li>
+  <li><b>Rubric instead of <code>touchstone validate</code>:</b> no new command, but a judge can't reliably catch a bad field name or a missing path.</li>
+  <li><b>Ship the touchstone binary in every agent image:</b> works with no suite setup, but needs a Linux release per version and a version-matching rule.</li>
+  <li><b>Skill writes only, never runs:</b> cheapest and safest, but authors lose the loop of running, reading the report and fixing cases.</li>
+  <li><b>Skill runs the eval on its own:</b> faster loop, but each iteration spends model money without the author's say.</li>
+</ul>
+
+<h2>Consequences</h2>
+<ul>
+  <li>Authors copy the skill, so their copy can lag the CLI. A newer suite format can make an old copy write invalid suites.</li>
+  <li><code>touchstone validate</code> does not check <code>${NAME}</code> env vars, so it works in a container that has none (see <a href="../features/suite.html#validation">Validation</a>).</li>
+  <li>The skill's own suite needs a <code>dockerfile</code> that installs touchstone, and a build context (see <a href="../features/sandbox.html#images">Images</a>).</li>
+  <li>The skill's behavior is checked by real-agent runs (<code>mise run smoke</code>), so it costs money and is not part of <code>check</code>.</li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>touchstone report</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#5f6368; --bg:#fff; --panel:#f5f6f8; --border:#d9dce1; --pass:#1a7f37; --fail:#c62828; --err:#b26a00; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e8e8ea; --muted:#a0a4ab; --bg:#16171a; --panel:#202227; --border:#3a3d44; --pass:#4cc26a; --fail:#ff6b6b; --err:#f0a840; } }
+  body { margin:0; padding:1.5rem clamp(1rem, 6vw, 3rem) 3rem; font:15px/1.5 system-ui,sans-serif; color:var(--fg); background:var(--bg); }
+  .wrap { max-width:1000px; }
+  header { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; align-items:baseline; border-bottom:1px solid var(--border); padding-bottom:.8rem; }
+  header h1 { margin:0; font-size:1.4rem; }
+  .badge { font-weight:700; padding:.1rem .5rem; border-radius:4px; color:#fff; }
+  .badge.fail { background:var(--fail); } .badge.pass { background:var(--pass); } .badge.stopped { background:var(--err); }
+  .meta { color:var(--muted); font-size:.9rem; }
+  .scroll { margin-top:1rem; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; min-width:520px; }
+  th, td { border:1px solid var(--border); padding:.45rem .6rem; text-align:left; }
+  th { background:var(--panel); font-weight:600; }
+  td.cell { cursor:pointer; font-variant-numeric:tabular-nums; }
+  td.cell.pass { color:var(--pass); }
+  td.cell.fail { color:var(--fail); font-weight:700; background:color-mix(in srgb, var(--fail) 10%, transparent); }
+  td.cell.selected { outline:2px solid var(--fg); outline-offset:-2px; }
+  td.cell:focus-visible { outline:2px solid var(--fg); outline-offset:-2px; }
+  section.detail { margin-top:1.5rem; }
+  section.detail h2 { font-size:1.15rem; }
+  .run { border:1px solid var(--border); border-radius:6px; margin:.6rem 0; }
+  .run > summary { padding:.5rem .7rem; cursor:pointer; display:flex; flex-wrap:wrap; gap:.3rem 1rem; }
+  .st { font-weight:700; } .st.pass { color:var(--pass); } .st.fail { color:var(--fail); } .st.error { color:var(--err); }
+  .run .body { padding:.2rem .9rem .9rem; border-top:1px solid var(--border); }
+  ul.checks { list-style:none; padding:0; margin:.5rem 0; }
+  ul.checks li { padding:.15rem 0; } ul.checks code { font-size:.88rem; }
+  h4 { margin:.9rem 0 .3rem; font-size:.95rem; }
+  .ev { font:13px/1.45 ui-monospace,Menlo,monospace; background:var(--panel); border-radius:4px; padding:.35rem .5rem; margin:.25rem 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .ev details summary { cursor:pointer; color:var(--muted); }
+  .ev .is-error { color:var(--fail); }
+  pre.diff { font:13px/1.45 ui-monospace,Menlo,monospace; background:var(--panel); padding:.6rem; border-radius:4px; overflow-x:auto; margin:0; white-space:pre-wrap; }
+  .add { color:var(--pass); } .del { color:var(--fail); }
+  .empty { color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>touchstone report</h1>
+  <span id="badge" class="badge"></span>
+  <span id="summary" class="meta"></span>
+</header>
+<div class="scroll"><table id="matrix"></table></div>
+<section id="detail" class="detail"></section>
+</div>
+<script>
+const DATA = __TOUCHSTONE_DATA__;
+
+function el(tag, attrs, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else e.setAttribute(k, v);
+  }
+  for (const c of children) if (c != null) e.append(c);
+  return e;
+}
+
+function duration(ms) {
+  let s = Math.round(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  s = s % 60;
+  if (h) return h + "h " + m + "m";
+  if (m) return m + "m " + s + "s";
+  return s + "s";
+}
+
+function tokens(n) { return n == null ? null : (n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n)); }
+
+function header() {
+  let failed = 0, cells = 0;
+  for (const c of DATA.cases) for (const t of c.targets) { cells++; if (!t.passed) failed++; }
+  const badge = document.getElementById("badge");
+  if (DATA.interrupted) { badge.textContent = "STOPPED"; badge.classList.add("stopped"); }
+  else { badge.textContent = DATA.passed ? "PASS" : "FAIL"; badge.classList.add(DATA.passed ? "pass" : "fail"); }
+  const started = DATA.started_at.replace("T", " ").replace("Z", " UTC");
+  document.getElementById("summary").textContent =
+    `${failed} of ${cells} failed · started ${started} · ${duration(DATA.duration_ms)} · ${DATA.suite}`;
+}
+
+function matrix() {
+  const table = document.getElementById("matrix");
+  table.append(el("tr", {}, el("th", {}, "Case"), ...DATA.target_names.map(t => el("th", {}, t))));
+  let first = null;
+  for (const c of DATA.cases) {
+    const row = el("tr", {}, el("th", {}, c.id));
+    for (const name of DATA.target_names) {
+      const t = c.targets.find(x => x.target === name);
+      const td = el("td", { class: "cell " + (t.passed ? "pass" : "fail"), tabindex: "0",
+        "data-case": c.id, "data-target": name }, `${t.passes}/${t.runs} ${t.passed ? "pass" : "FAIL"}`);
+      const open = () => select(td, c, t);
+      td.addEventListener("click", open);
+      td.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+      row.append(td);
+      if (!first && !t.passed) first = () => select(td, c, t);
+    }
+    table.append(row);
+  }
+  if (first) first();
+}
+
+function select(td, c, t) {
+  document.querySelectorAll("td.cell.selected").forEach(x => x.classList.remove("selected"));
+  td.classList.add("selected");
+  const detail = document.getElementById("detail");
+  detail.replaceChildren(el("h2", {}, `${c.id} · ${t.target} `,
+    el("span", { class: "meta" }, `needs ${t.min_passes} of ${t.runs}`)));
+  if (!t.results.length) detail.append(el("p", { class: "empty" }, "No finished runs."));
+  for (const r of t.results) detail.append(run(r));
+}
+
+function run(r) {
+  const meta = [duration(r.duration_ms)];
+  if (r.input_tokens != null) meta.push(`${tokens(r.input_tokens)} in / ${tokens(r.output_tokens)} out`);
+  const summary = el("summary", {}, el("span", { class: "st " + r.status }, r.status), el("span", {}, "Run " + r.n),
+    el("span", { class: "meta" }, meta.join(" · ")),
+    r.reason ? el("span", { class: "meta reason" }, r.reason.split("\n")[0]) : null);
+  const body = el("div", { class: "body" });
+  if (r.checks.length) {
+    body.append(el("ul", { class: "checks" }, ...r.checks.map(ch => el("li", { class: "check " + (ch.passed ? "pass" : "fail") },
+      (ch.passed ? "✓ " : "✗ "), el("code", {}, `${ch.type}: ${ch.value}`),
+      ch.p_pass != null ? el("span", { class: "meta" }, ` p_pass ${ch.p_pass.toFixed(2)}`) : null,
+      ch.exit_code != null && !ch.passed ? el("span", { class: "meta" }, ` exit ${ch.exit_code}`) : null))));
+  }
+  if (r.reason && r.reason.includes("\n")) {
+    body.append(el("h4", {}, "Reason"), el("pre", { class: "diff reason-full" }, r.reason));
+  }
+  body.append(el("h4", {}, "Transcript"), transcriptView(r.transcript));
+  body.append(el("h4", {}, "Workspace diff"), diffView(r.diff));
+  return el("details", { class: "run " + r.status }, summary, body);
+}
+
+function transcriptView(events) {
+  const box = el("div", { class: "transcript" });
+  const results = {};
+  for (const e of events) if (e.type === "tool_result") results[e.id] = e;
+  const shown = new Set();
+  for (const e of events) {
+    if (e.type === "message") {
+      box.append(el("div", { class: "ev message" }, `${e.role}: ${e.text}`));
+    } else if (e.type === "tool_call") {
+      const name = e.mcp ? `${e.mcp.server}.${e.mcp.tool}` : (e.skill ? `${e.tool} (skill ${e.skill})` : e.tool);
+      const res = results[e.id];
+      if (res) shown.add(res);
+      box.append(el("div", { class: "ev tool-call" }, el("details", {},
+        el("summary", {}, `tool_call ${name} ${JSON.stringify(e.input)}`),
+        res ? el("span", { class: res.is_error ? "is-error" : "" }, `result: ${res.output}`) : el("span", { class: "empty" }, "no result"))));
+    } else if (e.type === "tool_result" && !shown.has(e)) {
+      box.append(el("div", { class: "ev tool-result" }, `result: ${e.output}`));
+    }
+  }
+  if (!events.length) box.append(el("div", { class: "ev empty" }, "(no transcript)"));
+  return box;
+}
+
+function diffView(diff) {
+  const pre = el("pre", { class: "diff workspace-diff" });
+  if (!diff) { pre.textContent = "(no changes)"; return pre; }
+  for (const line of diff.replace(/\n$/, "").split("\n")) {
+    const cls = line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : null;
+    pre.append(cls ? el("span", { class: cls }, line) : line, "\n");
+  }
+  return pre;
+}
+
+header();
+matrix();
+</script>
+</body>
+</html>

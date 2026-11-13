@@ -1,0 +1,9 @@
+version: "2"
+run:
+  build-tags: [e2e]
+linters:
+  default: standard
+  exclusions:
+    presets: [std-error-handling] # unchecked fmt.Fprint*, Close, and similar
+formatters:
+  enable: [gofmt]

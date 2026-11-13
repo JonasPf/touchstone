@@ -1,0 +1,23 @@
+# Small smoke suite: real agents and models, 1 skill, 1 stdio MCP server, 2 cases.
+# Run with `mise run smoke` before releases that change an agent version.
+skills: [./secret-word]
+mcp:
+  - name: time
+    command: [uvx, "mcp-server-time==2026.11.11"]
+targets:
+  - claude-code:claude-haiku-5-5
+  - opencode:openrouter/anthropic/claude-haiku-5.5
+runs: 1
+cases:
+  - id: skill
+    prompt: Write the secret word into answer.txt.
+    checks:
+      - skill_loaded: secret-word
+      - mcp_not_called: time
+      - command: grep -q pineapple-42 answer.txt
+  - id: mcp
+    prompt: Use the time tool to get the current time in Asia/Tokyo, and write it (HH:MM) into time.txt.
+    checks:
+      - mcp_called: time.get_current_time
+      - skill_not_loaded: secret-word
+      - command: grep -Eq '[0-9]{2}:[0-9]{2}' time.txt

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Future ideas — touchstone spec</title>
+<link rel="stylesheet" href="style.css">
+<script src="nav.js" defer></script>
+</head>
+<body>
+<h1>Future ideas</h1>
+<p><b>Nothing on this page is a requirement.</b> One line per idea.</p>
+<ul>
+  <li>A/B: run each case with and without the skill or MCP server and compare pass rates.</li>
+  <li>Named variants: compare skill versions or skill vs MCP server.</li>
+  <li>Leaderboard: rank agents and models on a suite.</li>
+  <li>Paid hosted service running the same images under gVisor or Firecracker.</li>
+  <li>Key-injecting egress proxy so hosted runs never see model keys.</li>
+  <li>Offer touchstone as a paid MCP server using x402.</li>
+  <li>Result history and trends across evals (SQLite).</li>
+  <li>JEV first, LLM judge with a reason when JEV is unsure.</li>
+  <li>Network allowlist per suite.</li>
+  <li><code>touchstone skill install</code> to copy the eval-writing skill into an agent's skills folder.</li>
+  <li>Codex agent support.</li>
+  <li>More agents (e.g. Gemini CLI, Cursor CLI).</li>
+  <li><code>touchstone init</code> to scaffold a suite.</li>
+  <li>CLI flags on <code>touchstone run</code> to override the suite: <code>--target</code>, <code>--case</code>, <code>--runs</code>.</li>
+  <li><code>--parallel N</code> flag to change the 4 runs at once.</li>
+  <li>"Failing only" filter in the HTML report.</li>
+</ul>
+</body>
+</html>

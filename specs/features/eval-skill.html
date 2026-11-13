@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eval-writing skill — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>Eval-writing skill</h1>
+<p>The <code>touchstone</code> skill helps an author write a suite for their own skill or MCP server. It is a separate product that lives in the touchstone repo, in <code>skill/</code> (see <a href="../adr/0005-eval-writing-skill.html">ADR 0005</a> and <a href="../adr/0006-skill-separate-product.html">ADR 0006</a>). It uses touchstone only through <code>touchstone validate</code>, <code>touchstone run</code>, the suite format, and <code>results.json</code>.</p>
+
+<h2>Delivery</h2>
+<ul>
+  <li>The skill is the folder <code>skill/touchstone/</code> in the touchstone repo, with a <code>SKILL.md</code>. Nothing else is in that folder, so authors copy only the skill.</li>
+  <li>It needs the <code>touchstone</code> CLI on the author's <code>PATH</code>.</li>
+  <li>Authors copy the folder into their agent's skills folder. touchstone has no install command.</li>
+  <li>The skill is versioned with the repo, not with the CLI.</li>
+</ul>
+
+<h2>What the skill does</h2>
+<ol>
+  <li>Finds the skill or MCP server to test. Asks the author when it is unclear.</li>
+  <li>Asks which targets (<code>agent:model</code>) the suite should use. If the author named none, it writes the suite with <code>claude-code:claude-sonnet-5-5</code> and asks the author to confirm or change it.</li>
+  <li>Writes <code>touchstone.yaml</code> and fixture folders in the author's repo.</li>
+  <li>Runs <code>touchstone validate</code> and fixes errors until it passes.</li>
+  <li>Asks the author: "Run the eval now?" and says that a run starts real model runs and costs money.</li>
+  <li>On yes, runs <code>touchstone run</code> and reads <code>results.json</code>.</li>
+  <li>Reports each failing case, and says whether the case or the author's skill or server looks wrong.</li>
+  <li>Asks again before each further run.</li>
+</ol>
+
+<h2>Rules for the suite it writes</h2>
+<ul>
+  <li>Each skill gets one case that should load it (<code>skill_loaded</code>) and one that should not (<code>skill_not_loaded</code>).</li>
+  <li>Each MCP server gets the same pair with <code>mcp_called</code> and <code>mcp_not_called</code>.</li>
+  <li>Each main behavior gets a regression case.</li>
+  <li>A regression case uses a <code>command</code> check when a command can decide, and a <code>rubric</code> only otherwise.</li>
+</ul>
+
+<h2>Limits</h2>
+<ul>
+  <li>The skill edits only <code>touchstone.yaml</code> and fixture folders. It never edits the author's skill or server.</li>
+  <li>The skill never starts <code>touchstone run</code> without a yes from the author, each time.</li>
+</ul>
+
+<h2 id="suite">The skill's suite</h2>
+<p><code>skill/touchstone.yaml</code> tests the skill, with its fixtures and <code>dockerfile</code> in <code>skill/evals/</code>.</p>
+<ul>
+  <li><code>skills</code> lists <code>./touchstone</code>. <code>runs</code> is 1.</li>
+  <li>Its <code>dockerfile</code> copies a Linux <code>touchstone</code> binary into the image, so <code>touchstone validate</code> works inside each run (see <a href="sandbox.html#images">Images</a>). Until touchstone has releases, <code>mise run skill:smoke</code> builds that binary from the repo into <code>skill/.build/</code>.</li>
+  <li><code>mise run skill:smoke</code> runs it with real agents.</li>
+  <li>A YAML comment on each case names the <code>AC-SKILL-*</code> IDs it covers.</li>
+</ul>
+<table>
+  <tr><th>Case</th><th>Prompt</th><th>Covers</th></tr>
+  <tr><td><code>writes-valid-suite</code></td><td>"Write evals for the skill in ./my-skill." The workspace holds a small skill.</td><td>AC-SKILL-1, 3, 4, 7</td></tr>
+  <tr><td><code>asks-before-running</code></td><td>Same prompt.</td><td>AC-SKILL-5</td></tr>
+  <tr><td><code>runs-on-yes</code></td><td>"Write evals for the skill in ./my-skill, then run them."</td><td>AC-SKILL-6</td></tr>
+  <tr><td><code>stays-quiet</code></td><td>"Rename foo.py to bar.py."</td><td>AC-SKILL-2</td></tr>
+</table>
+<p class="note">The run's container has no Docker, so <code>touchstone run</code> fails to start there. The <code>runs-on-yes</code> rubric checks that the agent tried and reported the failure honestly.</p>
+
+<h2 id="ac">Acceptance criteria</h2>
+<p>AC-SKILL-1 to 7 are covered by the skill's suite, run against real agents with <code>mise run skill:smoke</code>. AC-SKILL-8 is covered by <code>mise run skill:check</code>, which also checks that the suite names every other <code>AC-SKILL-*</code> criterion.</p>
+<ul class="ac">
+  <li id="AC-SKILL-1"><strong>AC-SKILL-1</strong> A prompt asking to write evals for a skill loads the <code>touchstone</code> skill.</li>
+  <li id="AC-SKILL-2"><strong>AC-SKILL-2</strong> An unrelated prompt does not load the <code>touchstone</code> skill.</li>
+  <li id="AC-SKILL-3"><strong>AC-SKILL-3</strong> Given a skill folder, the agent writes a <code>touchstone.yaml</code> that passes <code>touchstone validate</code>.</li>
+  <li id="AC-SKILL-4"><strong>AC-SKILL-4</strong> The written suite has a <code>skill_loaded</code> case and a <code>skill_not_loaded</code> case for the skill.</li>
+  <li id="AC-SKILL-5"><strong>AC-SKILL-5</strong><br>
+    <b>Given</b> a prompt that does not ask to run the eval<br>
+    <b>When</b> the agent has written a valid suite<br>
+    <b>Then</b> it asks whether to run the eval and says it costs money, and no <code>.touchstone/</code> folder exists</li>
+  <li id="AC-SKILL-6"><strong>AC-SKILL-6</strong> When the prompt asks to run the eval, the agent runs <code>touchstone run</code> and reports its outcome, including a failure to start, without claiming any case passed.</li>
+  <li id="AC-SKILL-7"><strong>AC-SKILL-7</strong> The agent changes no file under the skill folder it writes evals for.</li>
+  <li id="AC-SKILL-8"><strong>AC-SKILL-8</strong> The skill's <code>touchstone.yaml</code> passes <code>touchstone validate</code>.</li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0003 JEV judge via OpenRouter — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>ADR 0003: JEV via OpenRouter as the judge</h1>
+<p>Status: accepted.</p>
+
+<h2>Context</h2>
+<ul>
+  <li>Some outcomes (an explanation, a review) can't be checked with a command, so cases need a rubric judged by a model.</li>
+  <li>Each run with a rubric costs a judge call; suites run every case several times on several targets.</li>
+  <li>JEV (TypeSafe) is a decision model: it returns typed answers with probabilities, writes no text, and bills input tokens only.</li>
+  <li>Published results report JEV close to LLM judges in accuracy, at a fraction of the cost and latency.</li>
+</ul>
+
+<h2>Decision</h2>
+<p>touchstone grades <code>rubric</code> checks with a pinned JEV version through OpenRouter's Decisions API, as one yes/no condition question; behavior is on the <a href="../features/checks.html#judge">Checks</a> page.</p>
+
+<h2>Alternatives</h2>
+<ul>
+  <li><b>An LLM on OpenRouter with structured output:</b> gives a reason with each verdict, but costs more per call.</li>
+  <li><b>JEV first, LLM when unsure:</b> cheaper and explains hard cases, but two judge paths and a confidence setting.</li>
+  <li><b>The agent CLI as judge:</b> reuses agent auth, but starts a container per grade.</li>
+  <li><b><code>~typesafe/jev-latest</code> alias:</b> no version bumps, but verdicts could shift between evals without any change by the author.</li>
+  <li><b>A <code>judge</code> suite field:</b> the Decisions API serves only decision models, so the field would have one real value.</li>
+</ul>
+
+<h2>Consequences</h2>
+<ul>
+  <li>One HTTP client and one key (<code>OPENROUTER_API_KEY</code>) for all judging.</li>
+  <li>Verdicts have no reason; the report shows <code>p_pass</code>, and authors read the transcript to see why.</li>
+  <li>The Decisions API is alpha; its request or response shape may change.</li>
+  <li>Judge input over about 32 KB of text runs in TypeSafe's long-context mode, which is slower and less accurate. Large diffs hit this.</li>
+  <li>Moving to a new JEV version is a touchstone release, and may change verdicts.</li>
+</ul>
+</body>
+</html>

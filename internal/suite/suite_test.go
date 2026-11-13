@@ -1,0 +1,178 @@
+package suite
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+var agents = []string{"claude-code", "opencode"}
+
+// write creates a suite folder with a skill "csv-tools" and the given touchstone.yaml.
+func write(t *testing.T, yml string) string {
+	t.Helper()
+	dir := t.TempDir()
+	must(t, os.MkdirAll(filepath.Join(dir, "my-skill"), 0o755))
+	must(t, os.WriteFile(filepath.Join(dir, "my-skill", "SKILL.md"), []byte("---\nname: csv-tools\ndescription: x\n---\nbody\n"), 0o644))
+	must(t, os.MkdirAll(filepath.Join(dir, "fixtures", "py"), 0o755))
+	path := filepath.Join(dir, "touchstone.yaml")
+	must(t, os.WriteFile(path, []byte(yml), 0o644))
+	return path
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func load(t *testing.T, yml string) (*Suite, []Error) {
+	t.Helper()
+	return Load(write(t, yml), agents)
+}
+
+func wantErrs(t *testing.T, errs []Error, substrs ...string) {
+	t.Helper()
+	if len(errs) != len(substrs) {
+		t.Fatalf("got %d errors %v, want %d", len(errs), errs, len(substrs))
+	}
+	for i, s := range substrs {
+		if !strings.Contains(errs[i].Msg, s) {
+			t.Errorf("error %d = %q, want it to contain %q", i, errs[i].Msg, s)
+		}
+	}
+}
+
+const minimal = `skills: [./my-skill]
+targets: [claude-code:claude-sonnet-5-5]
+cases:
+  - id: one
+    prompt: hi
+    checks:
+      - skill_loaded: csv-tools
+`
+
+func TestDefaults(t *testing.T) {
+	s, errs := load(t, minimal)
+	wantErrs(t, errs)
+	if s.Runs != 3 || s.MinPasses != 2 || s.Timeout != 10*time.Minute {
+		t.Errorf("runs=%d min_passes=%d timeout=%v", s.Runs, s.MinPasses, s.Timeout)
+	}
+	if s.Skills[0].Name != "csv-tools" {
+		t.Errorf("skill name = %q", s.Skills[0].Name)
+	}
+	if s.Cases[0].Workspace != "" {
+		t.Errorf("workspace = %q, want empty", s.Cases[0].Workspace)
+	}
+}
+
+func TestMinPassesCappedAtRuns(t *testing.T) {
+	s, errs := load(t, "runs: 3\nmin_passes: 5\n"+minimal)
+	wantErrs(t, errs)
+	if s.MinPasses != 3 {
+		t.Errorf("min_passes = %d, want 3", s.MinPasses)
+	}
+}
+
+func TestUnknownFieldNamesFieldAndLine(t *testing.T) {
+	_, errs := load(t, minimal+"colour: red\n")
+	wantErrs(t, errs, `unknown field "colour"`)
+	if errs[0].Line != 8 {
+		t.Errorf("line = %d, want 8", errs[0].Line)
+	}
+}
+
+func TestReportsEveryError(t *testing.T) {
+	_, errs := load(t, `skills: [./my-skill]
+targets: [gemini:pro]
+cases:
+  - id: Bad_ID
+    prompt: hi
+    checks:
+      - mcp_called: weather
+`)
+	wantErrs(t, errs, `unknown agent "gemini"`, `case id "Bad_ID"`, `MCP server "weather"`)
+	if errs[0].Line != 2 || errs[1].Line != 4 || errs[2].Line != 7 {
+		t.Errorf("lines = %d %d %d", errs[0].Line, errs[1].Line, errs[2].Line)
+	}
+}
+
+func TestNeedsSkillOrMCP(t *testing.T) {
+	_, errs := load(t, `targets: [claude-code:x]
+cases:
+  - id: one
+    prompt: hi
+    checks: [{command: "true"}]
+`)
+	wantErrs(t, errs, "at least one skill or one MCP server")
+}
+
+func TestMCPCommandXorURL(t *testing.T) {
+	for _, server := range []string{
+		"{name: weather, command: [x], url: http://x}",
+		"{name: weather}",
+	} {
+		_, errs := load(t, "mcp: ["+server+"]\n"+minimal[len("skills: [./my-skill]\n"):]+"")
+		// The minimal case names skill csv-tools, which this suite lacks: two errors.
+		if len(errs) != 2 || !strings.Contains(errs[0].Msg, `exactly one of "command" or "url"`) {
+			t.Errorf("%s: errors = %v", server, errs)
+		}
+	}
+}
+
+func TestEnvRefsAndExpand(t *testing.T) {
+	s, errs := load(t, `mcp:
+  - name: weather
+    command: [npx, weather]
+    env: {WEATHER_KEY: "${WEATHER_KEY}", B: "x-${OTHER}"}
+  - name: remote
+    url: https://example.com/mcp
+    headers: {Authorization: "Bearer ${TOKEN}"}
+targets: [opencode:openrouter/qwen3-coder]
+cases:
+  - id: forecast
+    prompt: Oslo?
+    workspace: fixtures/py
+    checks:
+      - mcp_called: weather.forecast
+      - mcp_not_called: remote
+`)
+	wantErrs(t, errs)
+	if got := strings.Join(s.EnvRefs(), ","); got != "OTHER,TOKEN,WEATHER_KEY" {
+		t.Errorf("EnvRefs = %s", got)
+	}
+	got := Expand("x-${OTHER}-${OTHER}", func(n string) string { return strings.ToLower(n) })
+	if got != "x-other-other" {
+		t.Errorf("Expand = %s", got)
+	}
+	if s.Targets[0].Agent != "opencode" || s.Targets[0].Model != "openrouter/qwen3-coder" {
+		t.Errorf("target = %+v", s.Targets[0])
+	}
+}
+
+func TestPathsMustExist(t *testing.T) {
+	_, errs := load(t, `skills: [./nope]
+targets: [claude-code:x]
+cases:
+  - id: one
+    prompt: hi
+    workspace: fixtures/missing
+    checks: [{command: "true"}]
+`)
+	wantErrs(t, errs, `skill "./nope" does not exist`, `workspace "fixtures/missing" does not exist`)
+}
+
+func TestDockerfileHeader(t *testing.T) {
+	path := write(t, minimal+"dockerfile: Dockerfile\n")
+	dir := filepath.Dir(path)
+	must(t, os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("FROM debian\n"), 0o644))
+	_, errs := Load(path, agents)
+	wantErrs(t, errs, `must start with "ARG BASE"`)
+
+	must(t, os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("# tools\nARG BASE\nFROM ${BASE}\nRUN true\n"), 0o644))
+	_, errs = Load(path, agents)
+	wantErrs(t, errs)
+}
