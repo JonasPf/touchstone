@@ -15,6 +15,7 @@ import (
 	"github.com/docker/docker/api/types/build"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/filters"
+	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/api/types/mount"
 	"github.com/docker/docker/client"
 	"github.com/docker/docker/pkg/stdcopy"
@@ -94,6 +95,19 @@ func (c *Client) Build(ctx context.Context, tag string, buildContext []byte, doc
 		return "", fmt.Errorf("build of %s reported no image ID\n%s", tag, strings.Join(tail, "\n"))
 	}
 	return id, nil
+}
+
+// Images returns the IDs of all local images, intermediate ones included.
+func (c *Client) Images(ctx context.Context) (map[string]bool, error) {
+	list, err := c.api.ImageList(ctx, image.ListOptions{All: true})
+	if err != nil {
+		return nil, err
+	}
+	ids := make(map[string]bool, len(list))
+	for _, img := range list {
+		ids[img.ID] = true
+	}
+	return ids, nil
 }
 
 // Start creates and starts a hardened run container that idles until removed.

@@ -240,12 +240,17 @@ func (e *evaluation) buildImages(ctx context.Context) error {
 			return err
 		}
 	}
+	// A build that returns one of these IDs reused the cache and built nothing.
+	before, err := e.dc.Images(ctx)
+	if err != nil {
+		return err
+	}
 	const name = "Dockerfile.touchstone"
 	for _, a := range agentsOf(e.s) {
 		df := a.Dockerfile()
 		tag := "touchstone/" + a.Name + ":" + shortHash(df)
-		line := fmt.Sprintf("building %s image (%s)", a.Name, a.CLI)
-		id, err := e.build(ctx, line, tag, docker.Tar([]docker.File{{Path: name, Mode: 0o644, Data: []byte(df)}}), name, nil)
+		what := fmt.Sprintf("%s image (%s)", a.Name, a.CLI)
+		id, err := e.build(ctx, before, what, tag, docker.Tar([]docker.File{{Path: name, Mode: 0o644, Data: []byte(df)}}), name, nil)
 		if err != nil {
 			return fmt.Errorf("building %s image: %w", a.Name, err)
 		}
@@ -257,8 +262,8 @@ func (e *evaluation) buildImages(ctx context.Context) error {
 			// One tag per suite folder, so suites don't retag each other's images.
 			suiteTag := "touchstone/" + a.Name + "-suite:" + shortHash(e.s.Dir)
 			// The base tag names the agent Dockerfile's content, so it always means this image.
-			line := fmt.Sprintf("building suite image on %s (%s)", a.Name, displayPath(e.s.Dockerfile))
-			if id, err = e.build(ctx, line, suiteTag, ctxTar, name, map[string]*string{"BASE": &tag}); err != nil {
+			what := fmt.Sprintf("suite image on %s (%s)", a.Name, displayPath(e.s.Dockerfile))
+			if id, err = e.build(ctx, before, what, suiteTag, ctxTar, name, map[string]*string{"BASE": &tag}); err != nil {
 				return fmt.Errorf("building suite dockerfile on the %s image: %w", a.Name, err)
 			}
 		}
@@ -267,11 +272,23 @@ func (e *evaluation) buildImages(ctx context.Context) error {
 	return nil
 }
 
-// build builds one image, and prints line when the build is slow, that is, not fully cached.
-func (e *evaluation) build(ctx context.Context, line, tag string, ctxTar []byte, dockerfile string, args map[string]*string) (string, error) {
-	slow := time.AfterFunc(3*time.Second, func() { e.term.Printf("%s", line) })
+// build builds one image and prints one line about it: "using cached <what>" when the
+// result is in before, else "building <what>" 3 seconds in or at the end, whichever is first.
+func (e *evaluation) build(ctx context.Context, before map[string]bool, what, tag string, ctxTar []byte, dockerfile string, args map[string]*string) (string, error) {
+	var once sync.Once
+	say := func(verb string) { once.Do(func() { e.term.Printf("%s %s", verb, what) }) }
+	slow := time.AfterFunc(3*time.Second, func() { say("building") })
 	defer slow.Stop()
-	return e.dc.Build(ctx, tag, ctxTar, dockerfile, args)
+	id, err := e.dc.Build(ctx, tag, ctxTar, dockerfile, args)
+	if err != nil {
+		return "", err
+	}
+	if before[id] {
+		say("using cached")
+	} else {
+		say("building")
+	}
+	return id, nil
 }
 
 type job struct {

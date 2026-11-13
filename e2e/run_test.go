@@ -339,7 +339,7 @@ cases:
 	}
 }
 
-// AC-SANDBOX-13: a slow, uncached build prints a line naming the image; a cached one prints none.
+// AC-SANDBOX-13: each image build prints a building or a using cached line naming the image.
 func TestBuildLine(t *testing.T) {
 	dir := newSuite(t, header+`targets: [claude-code:stub-model]
 runs: 1
@@ -349,20 +349,28 @@ cases:
     checks:
       - skill_not_loaded: csv-tools
 `)
-	// A step no earlier eval ran, so the cache can't skip it.
-	writeFile(t, filepath.Join(dir, "Dockerfile"), stubDockerfile+"RUN sleep 4 && echo "+strconv.FormatInt(time.Now().UnixNano(), 10)+"\n", 0o644)
+	// A slow step no earlier eval ran, so the cache can't skip it. It comes before
+	// COPY tool.sh, so a changed tool.sh alone rebuilds fast.
+	slow := "RUN sleep 4 && echo " + strconv.FormatInt(time.Now().UnixNano(), 10) + "\nCOPY tool.sh"
+	writeFile(t, filepath.Join(dir, "Dockerfile"), strings.Replace(stubDockerfile, "COPY tool.sh", slow, 1), 0o644)
+	building := "building suite image on claude-code (Dockerfile)\n"
 	r := touchstone(t, dir, env(t, ""), "run")
 	wantCode(t, r, 0)
-	want := "building suite image on claude-code (Dockerfile)\n"
-	if i := strings.Index(r.stdout, want); i < 0 || i > strings.Index(r.stdout, "✓ one") {
-		t.Errorf("want %q before the first run line", want)
+	if i := strings.Index(r.stdout, building); i < 0 || i > strings.Index(r.stdout, "✓ one") {
+		t.Errorf("slow build: want %q before the first run line", building)
 	}
 
 	r = touchstone(t, dir, env(t, ""), "run")
 	wantCode(t, r, 0)
+	contains(t, r.stdout, "using cached suite image on claude-code (Dockerfile)\n", "cached build")
 	if strings.Contains(r.stdout, "building ") {
 		t.Error("a cached build printed a building line")
 	}
+
+	writeFile(t, filepath.Join(dir, "tool.sh"), "#!/bin/sh\necho changed\n", 0o755)
+	r = touchstone(t, dir, env(t, ""), "run")
+	wantCode(t, r, 0)
+	contains(t, r.stdout, building, "fast rebuild")
 }
 
 // AC-SANDBOX-12: a changed file that the suite dockerfile copies reaches the next eval.

@@ -51,7 +51,7 @@
   <li>Each image has a pinned agent CLI version (per touchstone release; see <code>mise run bump-agents</code> in the <a href="../index.html#developer-workflow">Developer workflow</a>), plus git, Node, Python, and uv, so <code>npx</code> and <code>uvx</code> MCP servers work.</li>
   <li>A suite's <code>dockerfile</code> adds layers on top of each agent image. It must start with <code>ARG BASE</code> and <code>FROM $BASE</code>. Its steps run as root; runs still use the non-root user.</li>
   <li>The build context is the folder holding <code>touchstone.yaml</code>, so the <code>dockerfile</code> can <code>COPY</code> files from it. <code>.dockerignore</code> applies, and the <code>.touchstone/</code> results folder is never sent.</li>
-  <li>Every eval builds each image it needs. Docker's layer cache reuses every step whose Dockerfile line and copied files are unchanged, so an unchanged image builds in about a second and keeps its image ID. A build that isn't fully cached prints a <a href="results.html#build-line">building line</a>.</li>
+  <li>Every eval builds each image it needs. Docker's layer cache reuses every step whose Dockerfile line and copied files are unchanged, so an unchanged image builds in about a second and keeps its image ID. Each build prints a <a href="results.html#build-line">building or using cached line</a>.</li>
   <li>Runs use the image ID from that build, so evals of other suites can't swap the image under them.</li>
 </ul>
 
@@ -72,7 +72,7 @@
   <li id="AC-SANDBOX-10"><strong>AC-SANDBOX-10</strong> A second eval with unchanged Dockerfiles and copied files creates no new images: its runs use the same image IDs as the first.</li>
   <li id="AC-SANDBOX-11"><strong>AC-SANDBOX-11</strong> A suite <code>dockerfile</code> with <code>COPY tool.sh /usr/local/bin/</code> installs the file <code>tool.sh</code> from the folder holding <code>touchstone.yaml</code>.</li>
   <li id="AC-SANDBOX-12"><strong>AC-SANDBOX-12</strong> After <code>tool.sh</code> changes, with the <code>dockerfile</code> unchanged, the next eval's runs have the new <code>tool.sh</code>.</li>
-  <li id="AC-SANDBOX-13"><strong>AC-SANDBOX-13</strong> When the suite <code>dockerfile</code> has a new step that takes 4 seconds, stdout shows <code>building suite image on claude-code (Dockerfile)</code> before the first run line. A second eval with nothing changed prints no <code>building</code> line.</li>
+  <li id="AC-SANDBOX-13"><strong>AC-SANDBOX-13</strong> When the suite <code>dockerfile</code> has a new step that takes 4 seconds, stdout shows <code>building suite image on claude-code (Dockerfile)</code> before the first run line. A second eval with nothing changed shows <code>using cached suite image on claude-code (Dockerfile)</code> and no <code>building</code> line. After only <code>tool.sh</code> changes, the next eval shows <code>building suite image on claude-code (Dockerfile)</code> again.</li>
 </ul>
 </body>
 </html>
