@@ -27,6 +27,7 @@
 </table>
 <ul>
   <li>touchstone passes only the env vars that are set on the host, and copies only a stored login that exists.</li>
+  <li>The host env is touchstone's own process env; touchstone loads no env file (see <a href="../adr/0007-keys-from-host-env.html">ADR 0007</a>).</li>
   <li>A target whose agent has none of its env vars and no stored login fails setup (exit 2) with a message naming what is missing.</li>
   <li>On macOS, Claude Code keeps its login in the Keychain, not in a file. Users there set <code>CLAUDE_CODE_OAUTH_TOKEN</code> (from <code>claude setup-token</code>) or <code>ANTHROPIC_API_KEY</code>.</li>
   <li>How env vars and files enter the container: <a href="sandbox.html">Sandbox</a>.</li>

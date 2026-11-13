@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0007 Keys from the host env — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>ADR 0007: Keys come from the host env only</h1>
+<p>Status: accepted.</p>
+
+<h2>Context</h2>
+<ul>
+  <li>touchstone needs model keys for agent auth (see <a href="../features/agents.html#auth">Auth</a>) and the judge, and values for <code>${NAME}</code> in a suite.</li>
+  <li>The project under test often has its own <code>.env</code>, which the app reads.</li>
+  <li>Suites are committed next to the skill or MCP server they test.</li>
+</ul>
+
+<h2>Decision</h2>
+<p>touchstone reads env vars only from its own process env. It loads no env file. Users pass keys in with their secret manager (e.g. <code>fnox exec -- touchstone run</code>), direnv, <code>export</code>, or CI secrets.</p>
+
+<h2>Alternatives</h2>
+<ul>
+  <li><b>Load <code>.env</code>:</b> mixes touchstone's keys into the app's config.</li>
+  <li><b>Load a <code>touchstone.env</code> next to the suite:</b> puts a plaintext secret file beside a committed suite, where it is easy to commit by mistake.</li>
+  <li><b>An <code>env_file:</code> suite field or <code>--env-file</code> flag:</b> the most flexible, but adds code and config for what a wrapper command already does.</li>
+</ul>
+
+<h2>Consequences</h2>
+<ul>
+  <li>No code. Local runs and CI work the same way.</li>
+  <li>Users without a secret manager export keys by hand or use direnv.</li>
+  <li>What reaches a container is unchanged: only the vars listed in <a href="../features/sandbox.html">Sandbox</a>.</li>
+</ul>
+</body>
+</html>

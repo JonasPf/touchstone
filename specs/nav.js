@@ -21,6 +21,7 @@
     { title: "0004 Agent auth", path: "adr/0004-agent-auth.html" },
     { title: "0005 Eval-writing skill", path: "adr/0005-eval-writing-skill.html" },
     { title: "0006 Skill as own product", path: "adr/0006-skill-separate-product.html" },
+    { title: "0007 Keys from host env", path: "adr/0007-keys-from-host-env.html" },
     { group: "Later" },
     { title: "Future ideas", path: "future.html" }
   ];
