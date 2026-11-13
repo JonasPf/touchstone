@@ -174,7 +174,12 @@ func command(dir string, envVars map[string]string, args ...string) *exec.Cmd {
 // touchstone runs the binary to completion.
 func touchstone(t *testing.T, dir string, envVars map[string]string, args ...string) result {
 	t.Helper()
-	cmd := command(dir, envVars, args...)
+	return runCmd(t, command(dir, envVars, args...))
+}
+
+// runCmd runs a touchstone command to completion.
+func runCmd(t *testing.T, cmd *exec.Cmd) result {
+	t.Helper()
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()
@@ -184,7 +189,7 @@ func touchstone(t *testing.T, dir string, envVars map[string]string, args ...str
 	} else if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("touchstone %s → exit %d\nstdout:\n%s\nstderr:\n%s", strings.Join(args, " "), code, out.String(), errOut.String())
+	t.Logf("%s → exit %d\nstdout:\n%s\nstderr:\n%s", strings.Join(cmd.Args, " "), code, out.String(), errOut.String())
 	return result{code, out.String(), errOut.String()}
 }
 

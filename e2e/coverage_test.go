@@ -26,7 +26,7 @@ func TestEveryACIsCovered(t *testing.T) {
 		t.Fatal("no acceptance criteria found in specs/")
 	}
 	var tests strings.Builder
-	for _, pattern := range []string{"*_test.go", "report/*.spec.mjs"} {
+	for _, pattern := range []string{"*_test.go", "playwright/*.spec.mjs"} {
 		files, _ := filepath.Glob(pattern)
 		for _, f := range files {
 			if !strings.HasSuffix(f, "coverage_test.go") {

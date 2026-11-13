@@ -49,7 +49,7 @@
 <p><code>skill/touchstone.yaml</code> tests the skill, with its fixtures and <code>dockerfile</code> in <code>skill/evals/</code>.</p>
 <ul>
   <li><code>skills</code> lists <code>./touchstone</code>. <code>runs</code> is 1.</li>
-  <li>Its <code>dockerfile</code> copies a Linux <code>touchstone</code> binary into the image, so <code>touchstone validate</code> works inside each run (see <a href="sandbox.html#images">Images</a>). Until touchstone has releases, <code>mise run skill:smoke</code> builds that binary from the repo into <code>skill/.build/</code>.</li>
+  <li>Its <code>dockerfile</code> copies a Linux <code>touchstone</code> binary into the image, so <code>touchstone validate</code> works inside each run (see <a href="sandbox.html#images">Images</a>). While the skill lives in this repo, <code>mise run skill:smoke</code> builds that binary from source into <code>skill/.build/</code>, even though touchstone has releases (see <a href="../adr/0006-skill-separate-product.html">ADR 0006</a>).</li>
   <li><code>mise run skill:smoke</code> runs it with real agents.</li>
   <li>A YAML comment on each case names the <code>AC-SKILL-*</code> IDs it covers.</li>
 </ul>

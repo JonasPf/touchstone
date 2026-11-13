@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The touchstone skill — touchstone</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="site">
+  <a class="home" href="../index.html">touchstone</a>
+  <nav>
+    <a href="getting-started.html">Getting started</a>
+    <a href="../spec/index.html">Spec</a>
+    <a href="https://github.com/&lt;owner&gt;/touchstone">GitHub</a>
+  </nav>
+</header>
+<nav class="guides" aria-label="Guides">
+  <a href="getting-started.html">Getting started</a>
+  <a href="writing-cases.html">Writing cases</a>
+  <a href="ci.html">Running in CI</a>
+  <a href="skill.html" aria-current="page">The touchstone skill</a>
+</nav>
+
+<main class="guide">
+<h1>The touchstone skill</h1>
+<p class="lead">A skill for your coding agent that writes a touchstone suite for your skill or MCP server.</p>
+
+<h2>What it does</h2>
+<ol>
+  <li>Reads your skill or server to learn what it does.</li>
+  <li>Writes <code>touchstone.yaml</code> and fixture folders, with a trigger pair for each skill and server and a regression case for each main behavior.</li>
+  <li>Runs <code>touchstone validate</code> until the suite is valid.</li>
+  <li>Asks before it runs the eval, because an eval costs model money. It asks again before each further run.</li>
+  <li>Reads the results and tells you whether a failing case or your skill looks wrong.</li>
+</ol>
+<p>It never edits your skill or server; it suggests changes instead. Full behavior: <a href="../spec/features/eval-skill.html">Eval-writing skill</a>.</p>
+
+<h2>Install</h2>
+<p>The skill needs the <code>touchstone</code> CLI on your <code>PATH</code> (see <a href="getting-started.html">Getting started</a>). Copy the skill from the release that matches your CLI:</p>
+<pre>git clone --depth 1 --branch "v$(touchstone --version | cut -d' ' -f2)" https://github.com/&lt;owner&gt;/touchstone /tmp/touchstone
+cp -R /tmp/touchstone/skill/touchstone ~/.claude/skills/            # Claude Code
+cp -R /tmp/touchstone/skill/touchstone ~/.config/opencode/skills/   # OpenCode</pre>
+<p>When you update touchstone, copy the skill again, so it writes suites in the format your CLI reads.</p>
+
+<h2>Use it</h2>
+<p>Ask your agent, for example:</p>
+<pre>Write evals for the skill in ./csv-tools.</pre>
+<p>Say "and run them" in the same request to let it run the eval once without asking.</p>
+</main>
+
+<footer class="site">
+  <span>MIT license</span>
+  <a href="../spec/index.html">Spec</a>
+  <a href="https://github.com/&lt;owner&gt;/touchstone">GitHub</a>
+  <a href="https://github.com/&lt;owner&gt;/touchstone/releases">Releases</a>
+</footer>
+</div>
+</body>
+</html>

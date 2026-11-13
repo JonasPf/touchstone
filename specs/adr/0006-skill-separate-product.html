@@ -9,13 +9,13 @@
 </head>
 <body>
 <h1>ADR 0006: The skill is a separate product in the same repo</h1>
-<p>Status: accepted. Supersedes where <a href="0005-eval-writing-skill.html">ADR 0005</a> put the skill and how its suite got touchstone.</p>
+<p>Status: accepted. Supersedes where <a href="0005-eval-writing-skill.html">ADR 0005</a> put the skill and how its suite got touchstone. Amended 2026-11-13: the suite keeps building touchstone from source after touchstone has releases (<a href="0009-releases-goreleaser.html">ADR 0009</a>).</p>
 
 <h2>Context</h2>
 <ul>
   <li>The <code>touchstone</code> skill and the touchstone CLI are different products. The skill uses the CLI only through <code>touchstone validate</code>, <code>touchstone run</code>, the suite format, and <code>results.json</code>. The CLI doesn't use the skill.</li>
   <li>The skill's suite sat at the repo root and built touchstone from the repo's source, so it looked like a suite for the whole repo, and touchstone's smoke test and e2e tests depended on it.</li>
-  <li>touchstone has no release binaries yet.</li>
+  <li>A suite format change must reach the CLI and the skill in the same commit.</li>
 </ul>
 
 <h2>Decision</h2>
@@ -23,12 +23,13 @@
 <ul>
   <li><code>skill/</code> holds everything of the skill: the skill folder authors copy, its suite, its fixtures, its <code>dockerfile</code>, and a README.</li>
   <li>The skill has its own tasks, <code>mise run skill:check</code> (part of <code>check</code>) and <code>mise run skill:smoke</code>. touchstone's own spec pages, tests, and smoke suite don't depend on it.</li>
-  <li>The skill's suite installs touchstone like any dependency: its <code>dockerfile</code> copies a Linux <code>touchstone</code> binary. For now <code>mise run skill:smoke</code> builds that binary from this repo; once touchstone has releases, the <code>dockerfile</code> downloads a pinned release instead.</li>
+  <li>The skill's suite installs touchstone like any dependency: its <code>dockerfile</code> copies a Linux <code>touchstone</code> binary. <code>mise run skill:smoke</code> builds that binary from this repo's source; only when the skill moves to its own repo does the <code>dockerfile</code> download a pinned release instead.</li>
 </ul>
 
 <h2>Alternatives</h2>
 <ul>
-  <li><b>Separate repos:</b> full separation, but the skill would need touchstone release binaries, which don't exist yet, and a second repo with its own CI keys.</li>
+  <li><b>Separate repos:</b> full separation, but a suite format change would need a touchstone release before the skill could use it, and a second repo needs its own CI keys.</li>
+  <li><b>Download a pinned release in this repo:</b> tests the skill as users run it, but a format change breaks <code>skill:smoke</code> until the next release.</li>
   <li><b>Keep the suite at the root:</b> no work, but the products stay mixed in tests and spec.</li>
   <li><b>A suite field for the build context:</b> would let the suite's <code>dockerfile</code> see the repo's source again, but adds a field for all users to serve one suite.</li>
 </ul>

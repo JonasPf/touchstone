@@ -15,13 +15,15 @@ Tools, environment variables, and workflows are managed by mise (`mise.toml`); s
 | **Run** | `mise run run -- <args>` | Runs the binary from source. |
 | **Lint** | `mise run lint` | |
 | **Test** | `mise run test` | Unit tests. |
-| **E2E** | `mise run e2e` | Needs Docker. Stub agents and a fake OpenRouter; no model keys. |
+| **E2E** | `mise run e2e` | Needs Docker. Stub agents and a fake OpenRouter; no model keys. Also checks the website and a GoReleaser snapshot build. |
 | **Smoke** | `mise run smoke` | Real agents and models; keys from fnox; costs money. Runs touchstone's smoke suite. Run before releases that change an agent version. Not part of `check`. |
 | **Skill check** | `mise run skill:check` | Validates the skill's suite and its AC coverage. Part of `check`. |
 | **Skill smoke** | `mise run skill:smoke` | Runs the skill's suite with real agents; keys from fnox; costs money. Not part of `check`. |
 | **Bump agents** | `mise run bump-agents` | Pins the latest Claude Code and OpenCode 2; if a pin changed, runs `check` and `smoke` (costs money). |
 | **Check** | `mise run check` | Build, lint, test, e2e, skill:check. The pre-commit gate. |
 | **Spec** | `mise run spec` | Serves `./specs` at `http://localhost:8000`. |
+| **Site build** | `mise run site:build` | Builds the website (`site/` plus `specs/` as `spec/`) into `bin/site/`. |
+| **Site** | `mise run site` | Builds the website and serves it at `http://localhost:8001`. |
 
 ### Before committing
 

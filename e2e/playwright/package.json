@@ -1,5 +1,5 @@
 {
-  "name": "touchstone-report-tests",
+  "name": "touchstone-browser-tests",
   "private": true,
   "type": "module",
   "devDependencies": {

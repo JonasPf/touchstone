@@ -10,10 +10,14 @@
     { title: "Agents", path: "features/agents.html" },
     { title: "Sandbox", path: "features/sandbox.html" },
     { title: "Results", path: "features/results.html" },
+    { group: "Delivery" },
+    { title: "Releases", path: "features/release.html" },
+    { title: "Website", path: "features/site.html" },
     { group: "Skill" },
     { title: "Eval-writing skill", path: "features/eval-skill.html" },
     { group: "UI" },
     { title: "Report mock", path: "ui/report.html" },
+    { title: "Landing page mock", path: "ui/landing.html" },
     { group: "Decisions" },
     { title: "0001 Tech stack", path: "adr/0001-tech-stack.html" },
     { title: "0002 Container per run", path: "adr/0002-container-per-run.html" },
@@ -22,6 +26,8 @@
     { title: "0005 Eval-writing skill", path: "adr/0005-eval-writing-skill.html" },
     { title: "0006 Skill as own product", path: "adr/0006-skill-separate-product.html" },
     { title: "0007 Keys from host env", path: "adr/0007-keys-from-host-env.html" },
+    { title: "0008 Plain-HTML website", path: "adr/0008-website-plain-html.html" },
+    { title: "0009 Releases", path: "adr/0009-releases-goreleaser.html" },
     { group: "Later" },
     { title: "Future ideas", path: "future.html" }
   ];

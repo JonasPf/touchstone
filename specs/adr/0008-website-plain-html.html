@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0008 Website — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>ADR 0008: Plain-HTML website with the spec as reference</h1>
+<p>Status: accepted.</p>
+
+<h2>Context</h2>
+<ul>
+  <li>Users need install steps, guides, and a reference; the spec already is a complete, plain-language reference.</li>
+  <li>The spec is plain HTML with no build step; nothing in the stack generates sites.</li>
+  <li>A GitHub repo has one Pages site, so the landing page, guides, and reference share it.</li>
+  <li>A site that describes unreleased behavior misleads users of the latest release.</li>
+</ul>
+
+<h2>Decision</h2>
+<p>One hand-written HTML site on GitHub Pages, with a landing page, four guides, and a copy of the spec as the reference, deployed only by the release workflow; details on the <a href="../features/site.html">Website</a> page.</p>
+
+<h2>Alternatives</h2>
+<ul>
+  <li><b>Guides with their own reference:</b> friendlier for users, but every behavior change would update the spec and the docs.</li>
+  <li><b>Astro Starlight:</b> Markdown, search, and a polished theme, but adds npm dependencies, a config, and a build.</li>
+  <li><b>Hugo:</b> Markdown and one binary, but needs a theme or own templates.</li>
+  <li><b>Deploy on every push to main:</b> fixes go live at once, but the site can describe features no release has.</li>
+</ul>
+
+<h2>Consequences</h2>
+<ul>
+  <li>The spec is public and is the user reference, ADRs and acceptance criteria included.</li>
+  <li>A behavior change updates only the spec, plus a guide when a command or example it shows changes.</li>
+  <li>No search; the guides are few enough to scan.</li>
+  <li>A docs fix goes live with the next release.</li>
+</ul>
+</body>
+</html>

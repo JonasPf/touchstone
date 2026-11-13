@@ -20,6 +20,7 @@
   <li>Run agents with all permissions, without risk to the host.</li>
   <li>Usable as a CI gate: one command, clear exit code.</li>
   <li>Help authors write suites: a separate skill that does it, tested with touchstone.</li>
+  <li>Easy to start: a one-line install from a GitHub release, and short guides on a website.</li>
 </ul>
 
 <h2>Non-goals</h2>
@@ -43,6 +44,12 @@
   <li><a href="features/results.html">Results</a> — terminal output, results folder, HTML report (<a href="ui/report.html">mock</a>).</li>
 </ul>
 
+<h2>Delivery</h2>
+<ul>
+  <li><a href="features/release.html">Releases</a> — GitHub releases on version tags, assets, <code>--version</code>.</li>
+  <li><a href="features/site.html">Website</a> — landing page, guides, and this spec on GitHub Pages (<a href="ui/landing.html">mock</a>).</li>
+</ul>
+
 <h2>Skill</h2>
 <ul>
   <li><a href="features/eval-skill.html">Eval-writing skill</a> — the <code>touchstone</code> skill, a separate product: what it does, and the suite that tests it.</li>
@@ -57,6 +64,8 @@
   <li><a href="adr/0005-eval-writing-skill.html">ADR 0005</a> — Eval-writing skill: a repo folder, tested by touchstone.</li>
   <li><a href="adr/0006-skill-separate-product.html">ADR 0006</a> — The skill is a separate product in the same repo.</li>
   <li><a href="adr/0007-keys-from-host-env.html">ADR 0007</a> — Keys come from the host env only; no env files.</li>
+  <li><a href="adr/0008-website-plain-html.html">ADR 0008</a> — Plain-HTML website with the spec as reference, deployed per release.</li>
+  <li><a href="adr/0009-releases-goreleaser.html">ADR 0009</a> — GitHub releases built by GoReleaser on version tags.</li>
 </ul>
 
 <h2>Glossary</h2>
@@ -72,13 +81,14 @@
   <dt>Trigger</dt><dd>The agent loading a skill or calling an MCP tool.</dd>
 </dl>
 
-<h2>Quality requirements</h2>
+<h2 id="quality">Quality requirements</h2>
 <ul>
-  <li><b>Docs:</b> keep the README and <code>touchstone --help</code> short and to the point. No page repeats another.</li>
+  <li><b>Docs:</b> keep the README, the website's guides, and <code>touchstone --help</code> short and to the point. No page repeats another.</li>
+  <li><b>README:</b> a one-line pitch, links to the website and the releases, and the spec note for developers. Usage lives in the <a href="features/site.html#guides">guides</a>.</li>
   <li><b>E2E tests</b> cover every acceptance criterion of touchstone; each test names the AC IDs it covers. The skill's <code>AC-SKILL-*</code> criteria are covered by the skill's own checks (<a href="features/eval-skill.html#ac">Eval-writing skill</a>).</li>
   <li>E2E tests run the real binary against real Docker.</li>
   <li>E2E tests replace the agent CLIs with stubs that replay recorded transcripts in each agent's format, and replace OpenRouter with a local fake. No model keys needed.</li>
-  <li>Playwright tests the HTML report.</li>
+  <li>Playwright tests the HTML report and the website.</li>
   <li><b>Smoke test:</b> touchstone's smoke suite (<code>smoke/touchstone.yaml</code>: 1 skill, 1 stdio MCP server, 2 cases, <code>runs: 1</code>) on both agents with real models. Run before every release that changes an agent version.</li>
 </ul>
 
@@ -91,13 +101,16 @@
   <tr><td><code>mise run run</code></td><td>Runs the binary from source (pass args after <code>--</code>).</td></tr>
   <tr><td><code>mise run lint</code></td><td>Lints the code.</td></tr>
   <tr><td><code>mise run test</code></td><td>Runs unit tests.</td></tr>
-  <tr><td><code>mise run e2e</code></td><td>Runs e2e tests (needs Docker). Installs the pinned Playwright and its Chromium first. The first run builds the agent images, which needs network.</td></tr>
+  <tr><td><code>mise run e2e</code></td><td>Runs e2e tests (needs Docker). Installs the pinned Playwright and its Chromium, and builds the website, first. The first run builds the agent images, which needs network.</td></tr>
   <tr><td><code>mise run smoke</code></td><td>Runs touchstone's smoke suite with real agents; keys from fnox: <code>CLAUDE_CODE_OAUTH_TOKEN</code> (from <code>claude setup-token</code>) or <code>ANTHROPIC_API_KEY</code> for <code>claude-code</code> targets, <code>OPENROUTER_API_KEY</code> for <code>opencode</code> targets (<code>openrouter/…</code> models) and the judge. Costs money. Not part of <code>check</code>.</td></tr>
   <tr><td><code>mise run bump-agents</code></td><td>Pins the latest Claude Code (npm) and the latest OpenCode 2 release (GitHub, with its SHA-256 checksums) in <code>internal/agent/versions.go</code>. If a pin changed, runs <code>check</code>, then <code>smoke</code> (costs money). Not part of <code>check</code>.</td></tr>
   <tr><td><code>mise run spec</code></td><td>Serves <code>./specs</code> at <code>http://localhost:8000</code>. Not part of <code>check</code>.</td></tr>
+  <tr><td><code>mise run site:build</code></td><td>Builds the website into <code>bin/site/</code> (see <a href="features/site.html">Website</a>).</td></tr>
+  <tr><td><code>mise run site</code></td><td>Builds the website and serves it at <code>http://localhost:8001</code>. Not part of <code>check</code>.</td></tr>
   <tr><td><code>mise run skill:check</code></td><td>Validates the skill's suite and checks that it names every <code>AC-SKILL-*</code> criterion.</td></tr>
   <tr><td><code>mise run skill:smoke</code></td><td>Builds a Linux <code>touchstone</code> into <code>skill/.build/</code>, then runs the skill's suite with real agents; keys from fnox. Costs money. Not part of <code>check</code>.</td></tr>
   <tr><td><code>mise run check</code></td><td>Runs build, lint, test, e2e, <code>skill:check</code>. Fails if any fails. Pre-commit gate.</td></tr>
 </table>
+<p>To release, push a <code>vX.Y.Z</code> tag (see <a href="features/release.html#releasing">Releasing</a>).</p>
 </body>
 </html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>Website</h1>
+<p>A static website on GitHub Pages holds a landing page, four guides, and this spec as the reference (see <a href="../adr/0008-website-plain-html.html">ADR 0008</a>).</p>
+
+<h2>Pages</h2>
+<p>URL: <code>https://&lt;owner&gt;.github.io/touchstone/</code></p>
+<table>
+  <tr><th>Path</th><th>Page</th></tr>
+  <tr><td><code>/</code></td><td>Landing page. Mock: <a href="../ui/landing.html">ui/landing.html</a>.</td></tr>
+  <tr><td><code>/docs/getting-started.html</code></td><td>Getting started</td></tr>
+  <tr><td><code>/docs/writing-cases.html</code></td><td>Writing cases</td></tr>
+  <tr><td><code>/docs/ci.html</code></td><td>Running in CI</td></tr>
+  <tr><td><code>/docs/skill.html</code></td><td>The touchstone skill</td></tr>
+  <tr><td><code>/spec/</code></td><td>This spec, copied as is.</td></tr>
+</table>
+<ul>
+  <li>Every page except the spec shares one header with links to the landing page, Getting started, the spec, and the GitHub repo.</li>
+  <li>Each guide links to the other three.</li>
+</ul>
+
+<h2>Landing page</h2>
+<ul>
+  <li>Pitch: what touchstone tests, in one sentence.</li>
+  <li><a href="#install-lines">Install lines</a>.</li>
+  <li>Example: a short <code>touchstone.yaml</code> and the terminal table it prints.</li>
+  <li>Three points: real agents and models; a fresh container per run; one command with a clear exit code for CI.</li>
+  <li>Links: Getting started, the spec, GitHub, Releases.</li>
+  <li>Footer: MIT license.</li>
+</ul>
+
+<h2 id="guides">Guides</h2>
+<p>Each guide teaches one task. It links to the spec for reference facts and restates no spec table or rule.</p>
+
+<h3>Getting started</h3>
+<ul>
+  <li><a href="#install-lines">Install lines</a> and <code>touchstone --version</code>.</li>
+  <li>Passing keys through the env (<a href="../adr/0007-keys-from-host-env.html">ADR 0007</a>); which keys each agent needs links to <a href="agents.html#auth">Auth</a>.</li>
+  <li>A first suite with one trigger pair.</li>
+  <li><code>touchstone validate</code>, then <code>touchstone run --runs 1</code>, then <code>touchstone run</code>.</li>
+  <li>Reading the terminal table and <code>report.html</code>.</li>
+  <li>Adding <code>.touchstone/</code> to <code>.gitignore</code>.</li>
+</ul>
+
+<h3>Writing cases</h3>
+<ul>
+  <li>Trigger pairs: one case that should load the skill or call the MCP tool, one that should not.</li>
+  <li><code>command</code> checks for files the agent leaves; <code>rubric</code> only for what a command can't see.</li>
+  <li>Wording a rubric as one statement that is true or false.</li>
+  <li>Fixture folders as starting workspaces.</li>
+  <li><code>runs</code> and <code>min_passes</code>, and <code>--runs 1</code> while iterating.</li>
+</ul>
+
+<h3>Running in CI</h3>
+<ul>
+  <li>A GitHub Actions workflow: install touchstone, model keys from repo secrets, <code>touchstone run</code>, upload <code>.touchstone/results/</code> as an artifact even when the eval fails.</li>
+  <li>What each <a href="run.html#exit-codes">exit code</a> means for the job.</li>
+  <li>Each eval costs model money; when to run it.</li>
+</ul>
+
+<h3>The touchstone skill</h3>
+<ul>
+  <li>What the <a href="eval-skill.html">skill</a> does.</li>
+  <li>Copying <code>skill/touchstone/</code> from the release's tag into the agent's skills folder.</li>
+  <li>The skill asks before each eval, because an eval costs money.</li>
+</ul>
+
+<h2 id="install-lines">Install lines</h2>
+<ul>
+  <li>One copy-paste line per <code>&lt;os&gt;_&lt;arch&gt;</code> from <a href="release.html#assets">Assets</a>.</li>
+  <li>Each line downloads the archive from <code>releases/latest/download/</code> with <code>curl</code>, extracts <code>touchstone</code>, and puts it on the <code>PATH</code>.</li>
+  <li><code>curl</code> sets no quarantine flag, so macOS runs the unsigned binary.</li>
+  <li>Shown on the landing page and in Getting started.</li>
+</ul>
+
+<h2>Build and deploy</h2>
+<ul>
+  <li>Source: <code>site/</code>, hand-written HTML and one CSS file. No site generator.</li>
+  <li><code>mise run site:build</code> copies <code>site/</code> into <code>bin/site/</code> and <code>specs/</code> into <code>bin/site/spec/</code>.</li>
+  <li>Only the <a href="release.html#workflow">release workflow</a> deploys the site, so it matches the latest release.</li>
+  <li>All links are relative, so the site works under <code>/touchstone/</code> and from <code>mise run site</code>.</li>
+  <li>Pages load nothing from other hosts: no CDN, web fonts, or analytics.</li>
+  <li>Light and dark mode follow the OS setting.</li>
+  <li>The landing page and guides fit a 375 px wide screen. Long code lines scroll inside their block. Spec pages are copied as is and may not.</li>
+</ul>
+
+<h2>Acceptance criteria</h2>
+<p>E2E tests check these on the output of <code>mise run site:build</code>.</p>
+<ul class="ac">
+  <li id="AC-SITE-1"><strong>AC-SITE-1</strong> The built site has the landing page at <code>/</code>, the four guides at their paths, and the spec's index at <code>/spec/</code>.</li>
+  <li id="AC-SITE-2"><strong>AC-SITE-2</strong> Every link from one site page to another resolves.</li>
+  <li id="AC-SITE-3"><strong>AC-SITE-3</strong> Every install line on the site names an archive that the snapshot build of <a href="release.html#AC-RELEASE-1">AC-RELEASE-1</a> produces.</li>
+  <li id="AC-SITE-4"><strong>AC-SITE-4</strong> Every <code>touchstone.yaml</code> example on the site passes <code>touchstone validate</code> once the folders it names exist.</li>
+  <li id="AC-SITE-5"><strong>AC-SITE-5</strong> Opening any site page requests nothing from other hosts.</li>
+  <li id="AC-SITE-6"><strong>AC-SITE-6</strong> At 375 px wide, neither the landing page nor any guide scrolls sideways.</li>
+</ul>
+</body>
+</html>

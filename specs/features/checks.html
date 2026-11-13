@@ -39,8 +39,8 @@
       - command: test -f data.json
       - command: python -c "import json; d=json.load(open('data.json')); assert len(d)==3 and d[0]['name']=='Ada'"</code></pre>
 <ul>
-  <li><code>command</code> checks test the files the agent left in the workspace: existence, content, or the result of running them.</li>
-  <li><code>command</code> checks can't see what the agent said or which tools it used. Use <code>rubric</code> for the answer, and <code>skill_loaded</code> or <code>mcp_called</code> for tool use.</li>
+  <li>A <code>command</code> check sees only the workspace, not what the agent said or which tools it used.</li>
+  <li>Advice on choosing checks lives in the <a href="site.html#guides">Writing cases</a> guide.</li>
 </ul>
 
 <h2 id="judge">Judge</h2>
@@ -66,9 +66,9 @@
       - mcp_called: weather.forecast
       - rubric: The answer gives the temperature in °C and says the sky is overcast.</code></pre>
 <ul>
-  <li>The judge sees the prompt, the agent's final message, and the workspace diff. The answer "It's 5°C and overcast in Oslo." passes. "It's 41°F and overcast in Oslo." fails.</li>
-  <li>Write a rubric as one statement that is true or false. Not "Is the answer good?", but "The answer names the city and gives a temperature."</li>
-  <li>Use a <code>command</code> check when a command can decide. Use a rubric only for what a command can't see, such as the wording of an answer.</li>
+  <li>The answer "It's 5°C and overcast in Oslo." passes.</li>
+  <li>The answer "It's 41°F and overcast in Oslo." fails.</li>
+  <li>Advice on wording a rubric lives in the <a href="site.html#guides">Writing cases</a> guide.</li>
 </ul>
 
 <h2>Acceptance criteria</h2>

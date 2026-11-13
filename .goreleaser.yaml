@@ -1,0 +1,26 @@
+# Release builds; see specs/features/release.html. The release workflow runs this on vX.Y.Z tags.
+version: 2
+project_name: touchstone
+dist: bin/dist
+
+builds:
+  - main: ./cmd/touchstone
+    binary: touchstone
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+
+archives:
+  - formats: [tar.gz]
+    # No version in the name, so releases/latest/download/<name> always works.
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files: [LICENSE, README.md]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  use: git
+  sort: asc

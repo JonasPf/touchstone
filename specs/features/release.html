@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Releases — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>Releases</h1>
+<p>Pushing a version tag publishes a GitHub release with a touchstone binary for each supported OS and architecture (see <a href="../adr/0009-releases-goreleaser.html">ADR 0009</a>).</p>
+
+<h2 id="workflow">Release workflow</h2>
+<p>A GitHub Actions workflow runs on every pushed tag of the form <code>vX.Y.Z</code>:</p>
+<ol>
+  <li>Runs <code>mise run check</code> on a Linux runner. If it fails, nothing is published.</li>
+  <li>Runs GoReleaser, which builds the assets and publishes the GitHub release.</li>
+  <li>Builds the <a href="site.html">website</a> and deploys it to GitHub Pages.</li>
+</ol>
+<ul>
+  <li>Other tags start nothing, including pre-release tags like <code>v1.0.0-rc.1</code>.</li>
+  <li>Release notes list the commits since the previous tag.</li>
+  <li>The workflow does not run <code>mise run smoke</code> (see <a href="#releasing">Releasing</a>).</li>
+</ul>
+
+<h2 id="assets">Assets</h2>
+<table>
+  <tr><th>Asset</th><th>Holds</th></tr>
+  <tr><td><code>touchstone_&lt;os&gt;_&lt;arch&gt;.tar.gz</code></td><td>The <code>touchstone</code> binary, <code>LICENSE</code>, and <code>README.md</code>.</td></tr>
+  <tr><td><code>checksums.txt</code></td><td>The SHA-256 of each archive.</td></tr>
+</table>
+<ul>
+  <li><code>&lt;os&gt;_&lt;arch&gt;</code>: <code>darwin_amd64</code>, <code>darwin_arm64</code>, <code>linux_amd64</code>, <code>linux_arm64</code>.</li>
+  <li>Asset names hold no version, so <code>https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/&lt;asset&gt;</code> always gets the newest release.</li>
+  <li>Binaries are static (no cgo) and unsigned.</li>
+  <li>License: MIT.</li>
+  <li>The <a href="eval-skill.html">touchstone skill</a> is not a release asset.</li>
+</ul>
+
+<h2 id="version">Version</h2>
+<ul>
+  <li><code>touchstone --version</code> prints <code>touchstone &lt;version&gt;</code> and exits 0. Tag <code>v1.2.0</code> gives <code>touchstone 1.2.0</code>.</li>
+  <li>A build from source prints <code>touchstone dev</code>.</li>
+</ul>
+
+<h2 id="releasing">Releasing</h2>
+<ol>
+  <li>If an agent version changed since the last release, run <code>mise run smoke</code> (see <a href="../index.html#quality">Quality requirements</a>).</li>
+  <li>Push a tag, e.g. <code>git tag v1.2.0 &amp;&amp; git push origin v1.2.0</code>.</li>
+</ol>
+<p>One-time repo setup: Settings → Pages → Source: GitHub Actions.</p>
+
+<h2>Acceptance criteria</h2>
+<p>E2E tests check these on a GoReleaser snapshot build, which runs the release config without publishing.</p>
+<ul class="ac">
+  <li id="AC-RELEASE-1"><strong>AC-RELEASE-1</strong> A snapshot build produces exactly <code>touchstone_darwin_amd64.tar.gz</code>, <code>touchstone_darwin_arm64.tar.gz</code>, <code>touchstone_linux_amd64.tar.gz</code>, <code>touchstone_linux_arm64.tar.gz</code>, and <code>checksums.txt</code>.</li>
+  <li id="AC-RELEASE-2"><strong>AC-RELEASE-2</strong> <code>checksums.txt</code> holds the correct SHA-256 of each archive.</li>
+  <li id="AC-RELEASE-3"><strong>AC-RELEASE-3</strong> Each archive holds <code>touchstone</code>, <code>LICENSE</code>, and <code>README.md</code>.</li>
+  <li id="AC-RELEASE-4"><strong>AC-RELEASE-4</strong> The snapshot binary for the host's OS and architecture prints <code>touchstone &lt;version&gt;</code> for <code>--version</code>, with the snapshot's version, and exits 0.</li>
+  <li id="AC-RELEASE-5"><strong>AC-RELEASE-5</strong> The binary from <code>mise run build</code> prints <code>touchstone dev</code> for <code>--version</code>.</li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0009 Releases — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>ADR 0009: GitHub releases built by GoReleaser on version tags</h1>
+<p>Status: accepted.</p>
+
+<h2>Context</h2>
+<ul>
+  <li>Users need a touchstone binary without installing Go; <a href="0001-tech-stack.html">ADR 0001</a> plans one binary per OS and architecture.</li>
+  <li>A release must not ship code that fails <code>mise run check</code>.</li>
+  <li>Users and bug reports need to name the version they run.</li>
+</ul>
+
+<h2>Decision</h2>
+<p>Pushing a <code>vX.Y.Z</code> tag runs <code>mise run check</code> in GitHub Actions, then GoReleaser publishes a GitHub release with one archive per OS and architecture and a checksums file; details on the <a href="../features/release.html">Releases</a> page.</p>
+
+<h2>Alternatives</h2>
+<ul>
+  <li><b><code>go build</code> matrix and <code>gh release create</code>:</b> no new tool, but a hand-written script for archives, checksums, and notes.</li>
+  <li><b>Local <code>mise run release</code>:</b> no CI to set up, but each release depends on the developer's machine.</li>
+  <li><b>Homebrew tap:</b> <code>brew install</code> and upgrades, but a second repo and a token secret.</li>
+  <li><b><code>install.sh</code> on the website:</b> one line for every OS, but one more script to test, and users must trust it.</li>
+</ul>
+
+<h2>Consequences</h2>
+<ul>
+  <li><code>mise.toml</code> pins GoReleaser; <code>.goreleaser.yaml</code> holds the release config.</li>
+  <li>Asset names hold no version, so install lines can use <code>releases/latest/download/</code>.</li>
+  <li>E2E tests run a GoReleaser snapshot build to check the assets without publishing.</li>
+  <li>CI runs <code>check</code>, which needs Docker; GitHub's Linux runners have it.</li>
+  <li>CI does not run <code>smoke</code>, so model keys stay out of GitHub; smoke stays a manual step before releases that change an agent version.</li>
+  <li>Binaries are unsigned; macOS blocks one downloaded with a browser, so install lines use <code>curl</code>.</li>
+</ul>
+</body>
+</html>

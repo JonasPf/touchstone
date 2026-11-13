@@ -1,0 +1,96 @@
+/* The touchstone website: landing page and guides. See specs/features/site.html. */
+:root {
+  --fg: #1d1d1f;
+  --muted: #5f6368;
+  --bg: #ffffff;
+  --panel: #f5f6f8;
+  --border: #d9dce1;
+  --accent: #2557d6;
+  --on-accent: #ffffff;
+  --pass: #1a7f37;
+  --fail: #c62828;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e8e8ea;
+    --muted: #a0a4ab;
+    --bg: #16171a;
+    --panel: #202227;
+    --border: #3a3d44;
+    --accent: #7da2ff;
+    --on-accent: #10131a;
+    --pass: #4cc26a;
+    --fail: #ff6b6b;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+a { color: var(--accent); }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 1rem; }
+
+code, pre { font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+code { background: var(--panel); border-radius: 4px; padding: 0.1em 0.3em; overflow-wrap: anywhere; }
+pre { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem 0.9rem; overflow-x: auto; margin: 0.8rem 0; }
+pre code { background: none; padding: 0; overflow-wrap: normal; font-size: 1em; }
+/* Install lines wrap, so the archive name at the end stays visible. */
+pre.cmd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ok { color: var(--pass); }
+.bad { color: var(--fail); font-weight: 700; }
+
+/* Header and footer, shared by every page. */
+header.site { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding: 1rem 0; border-bottom: 1px solid var(--border); }
+header.site .home { font-weight: 700; font-size: 1.1rem; color: var(--fg); text-decoration: none; margin-right: auto; }
+header.site nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; }
+header.site nav a { color: var(--fg); text-decoration: none; }
+header.site nav a:hover, header.site nav a[aria-current="page"] { color: var(--accent); }
+footer.site { border-top: 1px solid var(--border); margin-top: 2.5rem; padding: 1.25rem 0 2.5rem; color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+
+/* Landing page. */
+.hero { padding: 3.5rem 0 2rem; }
+.hero h1 { font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.15; margin: 0 0 0.8rem; max-width: 22ch; }
+.hero p { font-size: 1.15rem; color: var(--muted); margin: 0 0 1.5rem; max-width: 60ch; }
+.cta { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.btn { display: inline-block; padding: 0.6rem 1.1rem; border-radius: 6px; font-weight: 600; text-decoration: none; border: 1px solid var(--border); color: var(--fg); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.landing section { padding: 1.75rem 0; }
+.landing h2 { font-size: 1.3rem; margin: 0 0 0.9rem; }
+.note { color: var(--muted); font-size: 0.9rem; }
+
+dl.install { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 1rem; align-items: center; margin: 0; }
+dl.install dt { font-weight: 600; font-size: 0.95rem; }
+dl.install dd { margin: 0; min-width: 0; }
+dl.install pre { margin: 0; }
+@media (max-width: 560px) {
+  dl.install { grid-template-columns: minmax(0, 1fr); }
+  dl.install dt { margin-top: 0.5rem; }
+}
+
+.example { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; max-width: 52rem; }
+.example figure { margin: 0; min-width: 0; }
+.example figcaption { font-size: 0.85rem; color: var(--muted); }
+.example pre { margin-top: 0.35rem; }
+
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 1rem; }
+.point { border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.1rem; }
+.point h3 { margin: 0 0 0.35rem; font-size: 1.02rem; }
+.point p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+
+/* Landing sections slide up into place on load. */
+.slide { animation: slide-up 0.5s ease-out both; }
+.slide:nth-of-type(2) { animation-delay: 0.08s; }
+.slide:nth-of-type(3) { animation-delay: 0.16s; }
+.slide:nth-of-type(4) { animation-delay: 0.24s; }
+@keyframes slide-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .slide { animation: none; } }
+
+/* Guides. */
+nav.guides { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 1rem 0 0; }
+nav.guides a { padding: 0.25rem 0.7rem; border: 1px solid var(--border); border-radius: 999px; color: var(--fg); text-decoration: none; font-size: 0.92rem; }
+nav.guides a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+main.guide { max-width: 70ch; padding-top: 1rem; }
+main.guide h1 { font-size: 1.9rem; line-height: 1.2; margin: 1rem 0 0.5rem; }
+main.guide h2 { font-size: 1.3rem; margin-top: 2.2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.2rem; }
+main.guide li { margin: 0.25rem 0; }
+main.guide .lead { font-size: 1.1rem; color: var(--muted); }

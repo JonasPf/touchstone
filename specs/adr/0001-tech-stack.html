@@ -31,8 +31,8 @@
 
 <h2>Consequences</h2>
 <ul>
-  <li>Releases are one binary per OS/arch (macOS, Linux; amd64, arm64).</li>
-  <li><code>mise.toml</code> pins Go, golangci-lint, Node (for Playwright), Python (for <code>mise run spec</code>), and fnox. Commands: <a href="../index.html#developer-workflow">Developer workflow</a>.</li>
+  <li>Releases are one binary per OS/arch (macOS, Linux; amd64, arm64); see <a href="0009-releases-goreleaser.html">ADR 0009</a>.</li>
+  <li><code>mise.toml</code> pins Go, golangci-lint, Node (for Playwright), Python (for <code>mise run spec</code>), fnox, and GoReleaser. Commands: <a href="../index.html#developer-workflow">Developer workflow</a>.</li>
   <li>fnox holds only developer secrets: the model keys for <code>mise run smoke</code>.</li>
   <li>Results live only in the results folder; comparing evals over time is out of scope.</li>
 </ul>

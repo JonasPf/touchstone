@@ -10,7 +10,7 @@ import (
 )
 
 // AC-RESULT-7, AC-RESULT-8, AC-RESULT-9: Playwright checks a report written by a real eval
-// (see report/report.spec.mjs).
+// (see playwright/report.spec.mjs).
 func TestReport(t *testing.T) {
 	judge := newFakeJudge(t)
 	dir := newSuite(t, header+`targets: [claude-code:stub-model, opencode:openrouter/qwen3-coder]
@@ -34,8 +34,8 @@ cases:
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("npx", "playwright", "test", "--config", "playwright.config.mjs")
-	cmd.Dir = "report"
+	cmd := exec.Command("npx", "playwright", "test", "--config", "playwright.config.mjs", "report.spec.mjs")
+	cmd.Dir = "playwright"
 	cmd.Env = append(os.Environ(), "REPORT_HTML="+reportPath)
 	out, err := cmd.CombinedOutput()
 	t.Logf("%s", out)

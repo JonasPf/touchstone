@@ -5,6 +5,7 @@ golangci-lint = "2.15.0"
 node = "22.23.5"     # Playwright report tests
 python = "3.13.18"   # mise run spec
 fnox = "1.48.0"
+goreleaser = "2.20.2" # release builds (.goreleaser.yaml)
 
 [tasks.build]
 description = "Build the touchstone binary"
@@ -24,9 +25,10 @@ run = "go test ./..."
 
 [tasks.e2e]
 description = "Run e2e tests: real binary, real Docker, stub agents, fake OpenRouter"
+depends = ["site:build"]
 run = [
-  "npm ci --prefix e2e/report --no-audit --no-fund",
-  "cd e2e/report && npx playwright install chromium",
+  "npm ci --prefix e2e/playwright --no-audit --no-fund",
+  "cd e2e/playwright && npx playwright install chromium",
   "go test -tags e2e -count=1 -timeout 40m ./e2e/",
 ]
 
@@ -73,3 +75,12 @@ run = [
 [tasks.spec]
 description = "Serve ./specs at http://localhost:8000"
 run = "python -m http.server 8000 --directory specs"
+
+[tasks."site:build"]
+description = "Build the website into bin/site/: site/ plus specs/ as spec/"
+run = "rm -rf bin/site && mkdir -p bin && cp -R site bin/site && cp -R specs bin/site/spec"
+
+[tasks.site]
+description = "Build the website and serve it at http://localhost:8001"
+depends = ["site:build"]
+run = "python -m http.server 8001 --directory bin/site"

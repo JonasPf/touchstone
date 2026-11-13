@@ -19,17 +19,25 @@ const usage = `touchstone tests skills and MCP servers with real coding agents a
 Usage:
   touchstone run [--runs N] [path]  Run every case on every target.
   touchstone validate [path]        Check a suite file without running it.
+  touchstone --version              Print the version.
 
 path defaults to ./touchstone.yaml.
 --runs N replaces the suite's runs, e.g. --runs 1 to see every case work once.
 Exit codes: 0 all cases passed, 1 a case failed, 2 setup failed or a run errored.
 `
 
+// version is set at release build time (see .goreleaser.yaml).
+var version = "dev"
+
 func main() { os.Exit(run(os.Args[1:])) }
 
 func run(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help" || args[0] == "help") {
 		fmt.Print(usage)
+		return 0
+	}
+	if len(args) == 1 && args[0] == "--version" {
+		fmt.Println("touchstone", version)
 		return 0
 	}
 	if len(args) == 0 || (args[0] != "run" && args[0] != "validate") {
