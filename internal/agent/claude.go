@@ -10,6 +10,7 @@ import (
 
 var claudeCode = &Agent{
 	Name:      "claude-code",
+	CLI:       "Claude Code " + claudeCodeVersion,
 	EnvVars:   []string{"ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"},
 	LoginFile: ".claude/.credentials.json",
 	install:   "RUN npm install -g @anthropic-ai/claude-code@" + claudeCodeVersion + "\n",

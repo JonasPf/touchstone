@@ -14,12 +14,13 @@
 <h2>Terminal</h2>
 <ul>
   <li>One line per finished run: status (<code>✓</code> pass, <code>✗</code> fail, <code>!</code> error), case, target, run number, duration, and for a run that did not pass, the first line of its reason.</li>
-  <li>A line <code>building image …</code> for each image build that takes more than 3 seconds. A fully cached build prints nothing.</li>
+  <li id="build-line">Before the run lines, one line for each image build that takes more than 3 seconds, naming the image and what it is for: <code>building claude-code image (Claude Code 2.1.323)</code> for an agent image, or <code>building suite image on claude-code (evals/Dockerfile)</code> for the suite <code>dockerfile</code> on top of it (see <a href="sandbox.html#images">Images</a>). A fully cached build prints nothing.</li>
   <li>At the end: a table with one row per case and one column per target. Each cell shows passing runs out of runs (e.g. <code>2/3</code>) and pass or fail.</li>
   <li>Last line: overall result (<code>PASS</code>, <code>FAIL</code>, or <code>STOPPED</code> after Ctrl-C) and the path to <code>report.html</code>.</li>
   <li>No colors when stdout is not a terminal.</li>
 </ul>
-<pre><code>✓ forecast    claude-code:haiku    #2  41s
+<pre><code>building suite image on claude-code (evals/Dockerfile)
+✓ forecast    claude-code:haiku    #2  41s
 ✗ no-trigger  claude-code:sonnet   #1  12s  mcp_not_called: weather
 …
 case        claude-code:sonnet  claude-code:haiku  opencode:qwen3-coder

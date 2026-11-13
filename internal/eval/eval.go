@@ -244,7 +244,8 @@ func (e *evaluation) buildImages(ctx context.Context) error {
 	for _, a := range agentsOf(e.s) {
 		df := a.Dockerfile()
 		tag := "touchstone/" + a.Name + ":" + shortHash(df)
-		id, err := e.build(ctx, tag, docker.Tar([]docker.File{{Path: name, Mode: 0o644, Data: []byte(df)}}), name, nil)
+		line := fmt.Sprintf("building %s image (%s)", a.Name, a.CLI)
+		id, err := e.build(ctx, line, tag, docker.Tar([]docker.File{{Path: name, Mode: 0o644, Data: []byte(df)}}), name, nil)
 		if err != nil {
 			return fmt.Errorf("building %s image: %w", a.Name, err)
 		}
@@ -256,7 +257,8 @@ func (e *evaluation) buildImages(ctx context.Context) error {
 			// One tag per suite folder, so suites don't retag each other's images.
 			suiteTag := "touchstone/" + a.Name + "-suite:" + shortHash(e.s.Dir)
 			// The base tag names the agent Dockerfile's content, so it always means this image.
-			if id, err = e.build(ctx, suiteTag, ctxTar, name, map[string]*string{"BASE": &tag}); err != nil {
+			line := fmt.Sprintf("building suite image on %s (%s)", a.Name, displayPath(e.s.Dockerfile))
+			if id, err = e.build(ctx, line, suiteTag, ctxTar, name, map[string]*string{"BASE": &tag}); err != nil {
 				return fmt.Errorf("building suite dockerfile on the %s image: %w", a.Name, err)
 			}
 		}
@@ -265,9 +267,9 @@ func (e *evaluation) buildImages(ctx context.Context) error {
 	return nil
 }
 
-// build builds one image, and says so when the build is slow, that is, not fully cached.
-func (e *evaluation) build(ctx context.Context, tag string, ctxTar []byte, dockerfile string, args map[string]*string) (string, error) {
-	slow := time.AfterFunc(3*time.Second, func() { e.term.Printf("building image %s", tag) })
+// build builds one image, and prints line when the build is slow, that is, not fully cached.
+func (e *evaluation) build(ctx context.Context, line, tag string, ctxTar []byte, dockerfile string, args map[string]*string) (string, error) {
+	slow := time.AfterFunc(3*time.Second, func() { e.term.Printf("%s", line) })
 	defer slow.Stop()
 	return e.dc.Build(ctx, tag, ctxTar, dockerfile, args)
 }

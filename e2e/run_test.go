@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -336,7 +337,30 @@ cases:
 			t.Errorf("second eval created image %s", id)
 		}
 	}
-	if strings.Contains(r.stdout, "building image") {
+}
+
+// AC-SANDBOX-13: a slow, uncached build prints a line naming the image; a cached one prints none.
+func TestBuildLine(t *testing.T) {
+	dir := newSuite(t, header+`targets: [claude-code:stub-model]
+runs: 1
+cases:
+  - id: one
+    prompt: say hi
+    checks:
+      - skill_not_loaded: csv-tools
+`)
+	// A step no earlier eval ran, so the cache can't skip it.
+	writeFile(t, filepath.Join(dir, "Dockerfile"), stubDockerfile+"RUN sleep 4 && echo "+strconv.FormatInt(time.Now().UnixNano(), 10)+"\n", 0o644)
+	r := touchstone(t, dir, env(t, ""), "run")
+	wantCode(t, r, 0)
+	want := "building suite image on claude-code (Dockerfile)\n"
+	if i := strings.Index(r.stdout, want); i < 0 || i > strings.Index(r.stdout, "✓ one") {
+		t.Errorf("want %q before the first run line", want)
+	}
+
+	r = touchstone(t, dir, env(t, ""), "run")
+	wantCode(t, r, 0)
+	if strings.Contains(r.stdout, "building ") {
 		t.Error("a cached build printed a building line")
 	}
 }

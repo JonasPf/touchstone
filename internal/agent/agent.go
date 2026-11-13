@@ -26,6 +26,7 @@ var baseDockerfile string
 // Agent is one coding agent adapter.
 type Agent struct {
 	Name    string
+	CLI     string   // the pinned CLI and its version, e.g. "Claude Code 2.1.323"
 	EnvVars []string // auth env vars passed when set on the host
 	// The stored login comes from exactly one of these.
 	LoginFile   string   // a file copied into the same place in the container home

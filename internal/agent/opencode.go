@@ -12,6 +12,7 @@ import (
 // openCode is OpenCode 2. OpenCode 1 is not supported.
 var openCode = &Agent{
 	Name:        "opencode",
+	CLI:         "OpenCode " + openCodeVersion,
 	EnvVars:     []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"},
 	loginExport: []string{"opencode", "auth", "export"},
 	loginImport: []string{"opencode", "auth", "import", "--standalone"},
