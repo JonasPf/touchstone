@@ -459,3 +459,52 @@ func TestRunsFlagInvalid(t *testing.T) {
 	}
 	noContainers(t)
 }
+
+// AC-RUN-11: --case two runs only case two.
+func TestCaseFlag(t *testing.T) {
+	dir := newSuite(t, header+`targets: [claude-code:stub-model]
+runs: 1
+cases:
+  - id: one
+    prompt: say hi
+    checks:
+      - skill_not_loaded: csv-tools
+  - id: two
+    prompt: say hi
+    checks:
+      - skill_not_loaded: csv-tools
+`)
+	r := touchstone(t, dir, env(t, ""), "run", "--case", "two")
+	wantCode(t, r, 0)
+	res := readResults(t, dir)
+	cellOf(t, res, "two", claudeT)
+	if len(res.Cases) != 1 {
+		t.Errorf("cases = %d, want 1", len(res.Cases))
+	}
+	noContainers(t)
+}
+
+// AC-RUN-12: an unknown --case exits 2 naming the flag and the id, and no container starts.
+func TestCaseFlagUnknown(t *testing.T) {
+	dir := newSuite(t, header+oneCase)
+	r := touchstone(t, dir, env(t, ""), "run", "--case", "nope")
+	wantCode(t, r, 2)
+	contains(t, r.stderr, "--case", "stderr")
+	contains(t, r.stderr, "nope", "stderr")
+	if _, err := os.Stat(filepath.Join(dir, ".touchstone")); err == nil {
+		t.Error("results folder written")
+	}
+	noContainers(t)
+}
+
+// AC-RUN-13: an empty --case exits 2 naming the flag, and no container starts.
+func TestCaseFlagEmpty(t *testing.T) {
+	dir := newSuite(t, header+oneCase)
+	r := touchstone(t, dir, env(t, ""), "run", "--case", "")
+	wantCode(t, r, 2)
+	contains(t, r.stderr, "--case", "stderr")
+	if _, err := os.Stat(filepath.Join(dir, ".touchstone")); err == nil {
+		t.Error("results folder written")
+	}
+	noContainers(t)
+}

@@ -31,6 +31,7 @@ touchstone runs each case of a suite on real coding agents (Claude Code, OpenCod
 - Each main behavior gets a regression case that checks the outcome.
 - Use a `command` check when a command can decide (a file exists, has the right content, tests pass). Use a `rubric` only for what a command can't see, such as the wording of the answer.
 - Write prompts the way a user would; don't name the skill or tool unless users would.
+- Runs are non-interactive: the prompt is the only thing the user says, so a run that reaches a question from the skill ends there. For each case where the skill or server makes the agent ask the user something, add `replies` that answer each question in the order it is asked, with the answers that lead to the behavior the case checks. Take `when` from the wording of the question in the skill. A case that tests that the agent asks, and nothing after it, needs no `replies`; check the question with a `rubric`.
 
 ## Format
 
@@ -52,6 +53,9 @@ cases:
   - id: csv-to-json             # lowercase letters, digits, -
     prompt: Convert data.csv to data.json, one object per row.
     workspace: evals/fixtures/csv   # optional: copied in as the starting folder
+    replies:                        # optional: answers to questions the agent asks the user
+      - when: which delimiter       # optional regex on the question, ignoring case
+        say: comma                  # the answer; for a multiple-choice question, an option label
     checks:
       - skill_loaded: csv-tools
       - command: test -f data.json
@@ -72,6 +76,8 @@ Checks, each a one-key map:
 | `skill_loaded: <skill>` / `skill_not_loaded: <skill>` | The agent loaded / did not load the skill. |
 | `mcp_called: <server>[.<tool>]` / `mcp_not_called: ...` | The agent called / did not call that tool, or any tool of the server. |
 | `rubric: <statement>` | The judge decides the statement is true of the final answer and workspace diff. Needs `OPENROUTER_API_KEY`. |
+
+Each question gets the first reply, in list order, that is unused and whose `when` matches (no `when` matches any question). A question no reply matches is not answered: a multiple-choice question is denied, and a plain question ends the run.
 
 Write a rubric as one statement that is true or false: "The answer gives the temperature in °C", not "Is the answer good?".
 

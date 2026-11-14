@@ -77,8 +77,18 @@ type Case struct {
 	ID        string
 	Prompt    string
 	Workspace string // absolute path, or "" for an empty workspace
+	Replies   []Reply
 	Checks    []Check
 }
+
+// Reply answers a question the agent asks the user.
+type Reply struct {
+	When *regexp.Regexp // nil matches every question
+	Say  string
+}
+
+// Matches reports whether the reply answers question.
+func (r Reply) Matches(question string) bool { return r.When == nil || r.When.MatchString(question) }
 
 // Check is one pass/fail test.
 type Check struct {
@@ -471,7 +481,7 @@ func (p *parser) cases(n *yaml.Node) {
 	}
 	ids := map[string]bool{}
 	for _, item := range items {
-		f := p.fields(item, "case", "id", "prompt", "workspace", "checks")
+		f := p.fields(item, "case", "id", "prompt", "workspace", "replies", "checks")
 		if f == nil {
 			continue
 		}
@@ -498,6 +508,9 @@ func (p *parser) cases(n *yaml.Node) {
 		if v := f["workspace"]; v != nil {
 			c.Workspace, _ = p.path(v, "workspace", true)
 		}
+		if v := f["replies"]; v != nil {
+			c.Replies = p.replies(v)
+		}
 		if v := f["checks"]; v != nil {
 			checks := p.seq(v, "checks")
 			if v.Kind == yaml.SequenceNode && len(checks) == 0 {
@@ -513,6 +526,42 @@ func (p *parser) cases(n *yaml.Node) {
 		}
 		p.s.Cases = append(p.s.Cases, c)
 	}
+}
+
+func (p *parser) replies(n *yaml.Node) []Reply {
+	var out []Reply
+	for _, item := range p.seq(n, "replies") {
+		f := p.fields(item, "reply", "when", "say")
+		if f == nil {
+			continue
+		}
+		var r Reply
+		ok := true
+		if v := f["say"]; v != nil {
+			var good bool
+			r.Say, good = p.str(v, "say")
+			ok = ok && good
+		} else {
+			p.errf(item, "reply is missing required field \"say\"")
+			ok = false
+		}
+		if v := f["when"]; v != nil {
+			if when, good := p.str(v, "when"); good {
+				if _, err := regexp.Compile(when); err != nil { // without the (?i) added below, for a clean message
+					p.errf(v, "when %q is not a valid regular expression: %v", when, err)
+					ok = false
+				} else {
+					r.When = regexp.MustCompile("(?i)" + when)
+				}
+			} else {
+				ok = false
+			}
+		}
+		if ok {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 func (p *parser) check(n *yaml.Node) (Check, bool) {

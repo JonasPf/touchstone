@@ -69,8 +69,29 @@ cases:
   <tr><td><code>id</code></td><td>yes</td><td>Unique. Lowercase letters, digits, and <code>-</code>.</td></tr>
   <tr><td><code>prompt</code></td><td>yes</td><td>The task given to the agent.</td></tr>
   <tr><td><code>workspace</code></td><td>no</td><td>Fixture folder copied in as the starting workspace. Default: empty folder.</td></tr>
+  <tr><td><code>replies</code></td><td>no</td><td>Answers to questions the agent asks the user. See <a href="#replies">Replies</a>.</td></tr>
   <tr><td><code>checks</code></td><td>yes</td><td>At least one check. See <a href="checks.html">Checks</a>.</td></tr>
 </table>
+
+<h2 id="replies">Replies</h2>
+<p>A run is non-interactive: the prompt is the only thing the user says. A skill that asks the user something would end the run on its question. A case's <code>replies</code> answer such questions, so the run goes on. How the agents do it: <a href="agents.html#replies">Replies in a run</a>.</p>
+<pre><code>- id: pick-target
+  prompt: Write evals for ./my-skill
+  replies:
+    - when: which (agent|model)      # optional regex on the question
+      say: claude-code:claude-sonnet-5-5
+    - say: Yes, run it               # no `when`: answers any question
+  checks:
+    - command: test -f touchstone.yaml</code></pre>
+<table>
+  <tr><th>Field</th><th>Required</th><th>Meaning</th></tr>
+  <tr><td><code>say</code></td><td>yes</td><td>The answer.</td></tr>
+  <tr><td><code>when</code></td><td>no</td><td>A <a href="https://pkg.go.dev/regexp/syntax">Go regular expression</a>, matched anywhere in the question, ignoring case. Default: matches every question.</td></tr>
+</table>
+<ul>
+  <li>Each question gets the first reply, in list order, that has not been used yet and whose <code>when</code> matches. Each reply answers at most one question.</li>
+  <li>A case without <code>replies</code> is one turn, as before.</li>
+</ul>
 
 <h2 id="validation">Validation</h2>
 <p><code>touchstone validate [path]</code> checks a suite file and prints <code>ok</code> if it is valid. <code>touchstone run</code> runs the same checks before starting any container. Any error gives exit code 2 and lists every error with its YAML line. Path default: <code>./touchstone.yaml</code>.</p>
@@ -98,6 +119,7 @@ cases:
   <li id="AC-SUITE-10"><strong>AC-SUITE-10</strong> <code>touchstone validate</code> on a valid suite prints <code>ok</code>, exits 0, and starts no container.</li>
   <li id="AC-SUITE-11"><strong>AC-SUITE-11</strong> <code>touchstone validate</code> on a suite with two errors exits 2 and lists both with their lines.</li>
   <li id="AC-SUITE-12"><strong>AC-SUITE-12</strong> <code>touchstone validate</code> on a suite using an unset <code>${WEATHER_KEY}</code> exits 0.</li>
+  <li id="AC-SUITE-13"><strong>AC-SUITE-13</strong> A reply without <code>say</code>, with an unknown field, or with a <code>when</code> that is not a valid regular expression fails validation, naming the problem and its line.</li>
 </ul>
 </body>
 </html>

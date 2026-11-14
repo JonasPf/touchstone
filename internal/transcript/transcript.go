@@ -101,14 +101,21 @@ func FinalMessage(events []Event) string {
 	return ""
 }
 
-// Tokens returns the run's token totals from its usage event, or nils.
+// Tokens returns the run's token totals, summed over its usage events (one per turn), or nils.
 func Tokens(events []Event) (in, out *int64) {
+	var i, o int64
+	found := false
 	for _, e := range events {
-		if e.Type == Usage {
-			return e.InputTokens, e.OutputTokens
+		if e.Type == Usage && e.InputTokens != nil && e.OutputTokens != nil {
+			found = true
+			i += *e.InputTokens
+			o += *e.OutputTokens
 		}
 	}
-	return nil, nil
+	if !found {
+		return nil, nil
+	}
+	return &i, &o
 }
 
 // SkillLoaded reports whether any tool call loaded the named skill.

@@ -38,7 +38,7 @@
 <ol>
   <li>Installs the suite's skills and MCP servers into the agent's user-level config in the container, never into the workspace.</li>
   <li>Starts the agent in non-interactive mode, with the target's model, all permission prompts auto-approved, and JSON event output.</li>
-  <li>Sends the case prompt as the only user message.</li>
+  <li>Sends the case prompt as the first user message. Later user messages come only from the case's <a href="#replies">replies</a>.</li>
   <li>Converts the agent's event output into the common transcript.</li>
 </ol>
 <p>Because nothing is installed in the workspace, the workspace diff shows only the agent's changes.</p>
@@ -49,6 +49,17 @@
 </table>
 <p><code>${NAME}</code> values are filled in when the MCP config is written.</p>
 <p>OpenCode starts MCP servers in the background and doesn't wait for them before its first model call, so a server that <code>npx</code> or <code>uvx</code> still has to download would miss the first turn. The wait makes every server connected or failed before the agent starts; the status goes to the agent's stderr.</p>
+
+<h2 id="replies">Replies in a run</h2>
+<p>For a case with <a href="suite.html#replies"><code>replies</code></a>, touchstone keeps the agent process open and talks to it from the host. A case without <code>replies</code> runs the commands above unchanged.</p>
+<ul>
+  <li><b>End of turn (both agents):</b> when the agent finishes a turn, touchstone matches the agent's last message against the unused replies. A match is sent as the next user message and the agent continues. No match ends the run, and its checks run.</li>
+  <li><b>Ask tool (<code>claude-code</code> only):</b> in a run with replies, Claude Code is started with <code>--input-format stream-json --permission-prompt-tool stdio</code>, which makes its <code>AskUserQuestion</code> tool available (<code>--print</code> alone does not offer it, so the model asks in plain text). Each question is matched, by its text and option labels, against the unused replies. The reply's <code>say</code> is the answer: the option whose label equals it (ignoring case), or else it as free text. If any question of the call has no match, the call is denied with "No answer is available." and the agent continues. Other permission requests are approved, as everywhere else.</li>
+  <li><code>opencode</code> has the end-of-turn replies only: after each turn touchstone starts <code>opencode run --continue</code> on the same server with the reply.</li>
+  <li>The run's <code>timeout</code> covers the whole conversation.</li>
+  <li>Each reply sent at the end of a turn is a <code>message</code> event with role <code>user</code> in the transcript, after the agent's events so far. An answered ask-tool call is the agent's <code>tool_call</code> and its <code>tool_result</code>.</li>
+  <li>Token totals are summed over the turns.</li>
+</ul>
 
 <h2 id="transcript">Transcript</h2>
 <p>The common transcript is a list of events, one JSON object per line.</p>
@@ -79,6 +90,13 @@
   <li id="AC-AGENT-7"><strong>AC-AGENT-7</strong> For each agent, a call to tool <code>forecast</code> on server <code>weather</code> appears in the transcript with <code>mcp: {server: "weather", tool: "forecast"}</code>.</li>
   <li id="AC-AGENT-8"><strong>AC-AGENT-8</strong> For each agent, a skill load appears in the transcript with <code>skill</code> set to the skill's name.</li>
   <li id="AC-AGENT-9"><strong>AC-AGENT-9</strong> An agent that exits non-zero gives the run status <code>error</code> with the agent's last 20 lines of stderr.</li>
+  <li id="AC-AGENT-10"><strong>AC-AGENT-10</strong><br>
+    <b>Given</b> a case with the replies <code>when: color, say: A</code> and <code>when: never, say: B</code><br>
+    <b>When</b> the agent ends a turn asking "Which color?", and then ends another turn with "Done."<br>
+    <b>Then</b>, for each agent, <code>A</code> is sent as the next user message and the transcript shows it after the question; "Done." matches no unused reply, so the run ends there with its checks run, and <code>B</code> is never sent</li>
+  <li id="AC-AGENT-11"><strong>AC-AGENT-11</strong> For a case without <code>replies</code>, the agent runs as before: Claude Code is not started with <code>--input-format</code>.</li>
+  <li id="AC-AGENT-12"><strong>AC-AGENT-12</strong> When Claude Code calls <code>AskUserQuestion</code> with the options Red and Blue and the case has a matching reply <code>say: blue</code>, the call's <code>tool_result</code> holds the answer "Blue".</li>
+  <li id="AC-AGENT-13"><strong>AC-AGENT-13</strong> When no reply matches an <code>AskUserQuestion</code> call, the call is denied and the run goes on.</li>
 </ul>
 </body>
 </html>

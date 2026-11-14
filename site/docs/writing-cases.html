@@ -91,6 +91,21 @@ cases:
   <li>The workspace diff in the report shows every change the agent made to the fixture.</li>
 </ul>
 
+<h2>Skills that ask questions</h2>
+<p>A run has no user: the prompt is the only thing the agent hears. If your skill asks the user something, the run would end at the question. Give the case <code>replies</code> to answer it:</p>
+<pre>  - id: greet-in-german
+    prompt: Write me a greeting file.
+    replies:
+      - when: which language
+        say: German
+    checks:
+      - command: test -s greeting.txt</pre>
+<ul>
+  <li>Each question gets the first unused reply whose <code>when</code> (a regex, ignoring case) matches it. Without <code>when</code>, a reply matches any question.</li>
+  <li>For a multiple-choice question (Claude Code's ask tool), <code>say</code> picks the option with that label.</li>
+  <li>To test only that the skill asks, leave out <code>replies</code> and check the question with a <code>rubric</code>.</li>
+</ul>
+
 <h2>Runs and passes</h2>
 <p>Models don't answer the same way twice, so each case runs several times per target.</p>
 <ul>

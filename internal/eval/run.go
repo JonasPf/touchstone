@@ -81,7 +81,13 @@ func (e *evaluation) runOne(ctx context.Context, j job) (r report.RunResult, fin
 
 	// Run the agent.
 	actx, cancel := context.WithTimeout(ctx, e.s.Timeout)
-	code, err := e.dc.Exec(actx, id, a.Command(j.t.Model, j.c.Prompt, e.s), nil, multi(&stdout, &log), multi(&stderr, &log))
+	cmd := a.Command(j.t.Model, j.c.Prompt, e.s, len(j.c.Replies) > 0)
+	var code int
+	if len(j.c.Replies) > 0 {
+		code, err = e.converse(actx, id, a, j.c, cmd, &stdout, &stderr, &log)
+	} else {
+		code, err = e.dc.Exec(actx, id, cmd, nil, multi(&stdout, &log), multi(&stderr, &log))
+	}
 	timedOut := errors.Is(actx.Err(), context.DeadlineExceeded) && ctx.Err() == nil
 	cancel()
 	if ctx.Err() != nil {

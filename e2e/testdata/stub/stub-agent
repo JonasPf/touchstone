@@ -14,11 +14,20 @@ one directive per line:
   check-config <skill,...> <server,...>
                        check the skills and MCP servers are installed in the agent's
                        user config, and start each stdio server with an MCP handshake
+  ask <question>|<opt,...>
+                       (claude only, in a conversation) call AskUserQuestion and wait for the
+                       host's answer; the tool result goes to the transcript
+
+When touchstone starts claude with --input-format stream-json (a case with replies), the
+prompt and every later user message on stdin is a script; after each one the stub prints a
+`result` event and waits for the next message, until stdin closes. As opencode, each
+`opencode run` is one script as usual.
 """
 import json
 import os
 import queue
 import socket
+import stat
 import subprocess
 import sys
 import threading
@@ -33,7 +42,11 @@ def emit(obj):
     print(json.dumps(obj), flush=True)
 
 
+LAST = {"say": ""}
+
+
 def say(text):
+    LAST["say"] = text
     if AGENT == "claude-code":
         emit({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": text}]}})
     else:
@@ -121,12 +134,38 @@ def opencode_command(args):
     return False
 
 
-def main():
-    args = sys.argv[1:]
-    print("stub argv: " + json.dumps([PROG] + args), file=sys.stderr, flush=True)
-    if AGENT == "opencode" and opencode_command(args):
-        return
-    for line in args[-1].splitlines():
+def ask(spec):
+    """Call AskUserQuestion like Claude Code does with --permission-prompt-tool stdio."""
+    question, _, opts = spec.partition("|")
+    questions = [{"question": question, "header": "Q", "multiSelect": False,
+                  "options": [{"label": o, "description": o} for o in opts.split(",") if o]}]
+    tid = "toolu_ask%d" % LAST.setdefault("asks", 0)
+    LAST["asks"] += 1
+    emit({"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": tid, "name": "AskUserQuestion", "input": {"questions": questions}}]}})
+    emit({"type": "control_request", "request_id": "req-" + tid, "request": {
+        "subtype": "can_use_tool", "tool_name": "AskUserQuestion", "input": {"questions": questions},
+        "tool_use_id": tid, "requires_user_interaction": True}})
+    while True:
+        line = sys.stdin.readline()
+        if not line:
+            fail("stdin closed while waiting for the answer")
+        msg = json.loads(line)
+        if msg.get("type") == "control_response":
+            break
+    resp = msg["response"]["response"]
+    if resp["behavior"] == "allow":
+        answers = resp["updatedInput"].get("answers", {})
+        text = "Your questions have been answered: " + ", ".join('"%s"="%s"' % kv for kv in answers.items()) + \
+            ". You can now continue with these answers in mind."
+    else:
+        text = resp.get("message", "denied")
+    emit({"type": "user", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": tid, "content": text, "is_error": resp["behavior"] != "allow"}]}})
+
+
+def run_script(script):
+    for line in script.splitlines():
         cmd, _, rest = line.strip().partition(" ")
         if cmd == "replay":
             with open(f"/stub/recordings/{AGENT}/{rest}.jsonl") as f:
@@ -134,6 +173,8 @@ def main():
                 sys.stdout.flush()
         elif cmd == "say":
             say(os.path.expandvars(rest).replace("{host}", socket.gethostname()))
+        elif cmd == "ask":
+            ask(rest)
         elif cmd == "sh":
             subprocess.run(rest, shell=True, stdout=sys.stderr, check=False)
         elif cmd == "sleep":
@@ -145,6 +186,32 @@ def main():
             check_config(parts[0] if parts else "", parts[1] if len(parts) > 1 else "")
         elif cmd:
             fail("unknown directive: " + line, 99)
+
+
+def converse():
+    """Claude Code with --input-format stream-json: one script per user message."""
+    for line in sys.stdin:
+        msg = json.loads(line)
+        if msg.get("type") != "user":
+            continue
+        LAST["say"] = ""
+        run_script(msg["message"]["content"])
+        emit({"type": "result", "subtype": "success", "is_error": False, "result": LAST["say"],
+              "usage": {"input_tokens": 10, "output_tokens": 2}})
+
+
+def main():
+    args = sys.argv[1:]
+    print("stub argv: " + json.dumps([PROG] + args), file=sys.stderr, flush=True)
+    if AGENT == "opencode" and opencode_command(args):
+        return
+    if AGENT == "claude-code" and "--input-format" in args:
+        converse()
+        return
+    if AGENT == "opencode" and stat.S_ISFIFO(os.fstat(0).st_mode) | stat.S_ISSOCK(os.fstat(0).st_mode):
+        # The real opencode run reads a piped stdin as part of the message and waits for its end.
+        fail("opencode run was started with a piped stdin, which it would wait on")
+    run_script(args[-1])
 
 
 main()

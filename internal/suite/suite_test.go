@@ -193,3 +193,37 @@ func TestDockerfileHeader(t *testing.T) {
 	_, errs = Load(path, agents, 0)
 	wantErrs(t, errs)
 }
+
+func TestReplies(t *testing.T) {
+	s, errs := load(t, minimal+`    replies:
+      - when: which (color|colour)
+        say: blue
+      - say: thanks
+`)
+	wantErrs(t, errs)
+	rs := s.Cases[0].Replies
+	if len(rs) != 2 || rs[0].Say != "blue" || rs[1].Say != "thanks" {
+		t.Fatalf("replies = %+v", rs)
+	}
+	if !rs[0].Matches("Which COLOUR do you want?") || rs[0].Matches("How old are you?") {
+		t.Error("when must match anywhere in the question, ignoring case")
+	}
+	if !rs[1].Matches("anything") {
+		t.Error("a reply without when must match every question")
+	}
+}
+
+func TestBadReplies(t *testing.T) {
+	_, errs := load(t, minimal+`    replies:
+      - when: "("
+        say: x
+      - when: color
+      - say: ""
+      - say: x
+        then: y
+`)
+	wantErrs(t, errs, "when", `missing required field "say"`, "say must not be empty", `unknown field "then"`)
+	if errs[0].Line != 9 || errs[1].Line != 11 {
+		t.Errorf("lines = %d %d", errs[0].Line, errs[1].Line)
+	}
+}

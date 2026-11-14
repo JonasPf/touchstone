@@ -151,3 +151,95 @@ func TestHomeFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestTranscriptPutsRepliesInPlace(t *testing.T) {
+	stream := `{"type":"assistant","message":{"content":[{"type":"text","text":"Which color?"}]}}
+{"type":"result","result":"Which color?","usage":{"input_tokens":10,"output_tokens":2}}
+` + string(ReplyLine("blue")) + `{"type":"assistant","message":{"content":[{"type":"text","text":"Blue it is."}]}}
+{"type":"result","result":"Blue it is.","usage":{"input_tokens":20,"output_tokens":3}}
+`
+	events, agentErr := Get("claude-code").Transcript("start", []byte(stream), testSuite)
+	if agentErr != "" {
+		t.Fatal(agentErr)
+	}
+	var got []string
+	for _, e := range events {
+		if e.Type == transcript.Message {
+			got = append(got, e.Role+": "+e.Text)
+		}
+	}
+	want := []string{"user: start", "assistant: Which color?", "user: blue", "assistant: Blue it is."}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("messages = %q, want %q", got, want)
+	}
+	if in, out := transcript.Tokens(events); *in != 30 || *out != 5 {
+		t.Errorf("tokens = %d, %d; want the sum over both turns, 30 and 5", *in, *out)
+	}
+}
+
+func TestClaudeDialog(t *testing.T) {
+	d := Get("claude-code").NewDialog()
+	if s := d.Read([]byte(`{"type":"result","result":"Which color?"}`)); !s.TurnEnd || s.Text != "Which color?" || s.Failed {
+		t.Errorf("result = %+v", s)
+	}
+	if s := d.Read([]byte(`{"type":"result","is_error":true,"result":"boom"}`)); !s.TurnEnd || !s.Failed {
+		t.Errorf("error result = %+v", s)
+	}
+	if got := string(d.Reply("blue")); got != `{"message":{"content":"blue","role":"user"},"type":"user"}`+"\n" {
+		t.Errorf("reply = %s", got)
+	}
+
+	// An ask-tool call carries the questions; answering allows it with the answers added.
+	s := d.Read([]byte(`{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion",` +
+		`"input":{"questions":[{"question":"Red or blue?","options":[{"label":"Red"},{"label":"Blue"}]}]}}}`))
+	if s.Ask == nil || len(s.Ask.Questions) != 1 || s.Ask.Questions[0].Text != "Red or blue?" ||
+		!reflect.DeepEqual(s.Ask.Questions[0].Options, []string{"Red", "Blue"}) {
+		t.Fatalf("ask = %+v", s.Ask)
+	}
+	if got := s.Ask.Questions[0].Pick("blue"); got != "Blue" {
+		t.Errorf("Pick(blue) = %q, want the option label", got)
+	}
+	if got := s.Ask.Questions[0].Pick("green"); got != "green" {
+		t.Errorf("Pick(green) = %q, want free text", got)
+	}
+	var resp struct {
+		Response struct {
+			RequestID string `json:"request_id"`
+			Response  struct {
+				Behavior     string `json:"behavior"`
+				UpdatedInput struct {
+					Answers map[string]string `json:"answers"`
+				} `json:"updatedInput"`
+			} `json:"response"`
+		} `json:"response"`
+	}
+	if err := json.Unmarshal(s.Ask.Answer([]string{"Blue"}), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if r := resp.Response; r.RequestID != "r1" || r.Response.Behavior != "allow" || r.Response.UpdatedInput.Answers["Red or blue?"] != "Blue" {
+		t.Errorf("answer = %+v", resp)
+	}
+	if got := string(s.Ask.Deny()); !strings.Contains(got, `"behavior":"deny"`) || !strings.Contains(got, `"request_id":"r1"`) {
+		t.Errorf("deny = %s", got)
+	}
+
+	// Any other permission request is approved as is.
+	s = d.Read([]byte(`{"type":"control_request","request_id":"r2","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"ls"}}}`))
+	if s.Ask != nil || !strings.Contains(string(s.Write), `"behavior":"allow"`) || !strings.Contains(string(s.Write), `"command":"ls"`) {
+		t.Errorf("bash request = %+v", s)
+	}
+}
+
+func TestOpenCodeDialog(t *testing.T) {
+	d := Get("opencode").NewDialog()
+	d.Read([]byte(`{"type":"text","part":{"text":"Which color?"}}`))
+	if s := d.Read([]byte(openCodeTurnEnd)); !s.TurnEnd || s.Text != "Which color?" {
+		t.Errorf("turn end = %+v", s)
+	}
+	if s := d.Read([]byte(openCodeTurnEnd)); s.Text != "" {
+		t.Errorf("the next turn must start empty, got %q", s.Text)
+	}
+	if got := string(d.Reply("blue")); got != "Ymx1ZQ==\n" {
+		t.Errorf("reply = %q", got)
+	}
+}

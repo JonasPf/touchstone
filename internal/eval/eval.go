@@ -28,7 +28,8 @@ const Parallel = 4
 // Options configure a command.
 type Options struct {
 	SuitePath string
-	Runs      int // replaces the suite's runs when positive
+	Runs      int    // replaces the suite's runs when positive
+	Case      string // runs only the case with this id when set
 	Stdout    io.Writer
 	Stderr    io.Writer
 	LookupEnv func(string) (string, bool) // host env
@@ -66,6 +67,14 @@ func Run(ctx context.Context, o Options) int {
 	s, ok := load(o)
 	if !ok {
 		return 2
+	}
+	if o.Case != "" {
+		i := slices.IndexFunc(s.Cases, func(c suite.Case) bool { return c.ID == o.Case })
+		if i < 0 {
+			fmt.Fprintf(o.Stderr, "touchstone: --case %q matches no case in %s\n", o.Case, o.SuitePath)
+			return 2
+		}
+		s.Cases = s.Cases[i : i+1]
 	}
 	logins := map[string][]byte{}
 	for _, a := range agentsOf(s) {
