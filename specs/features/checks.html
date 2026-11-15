@@ -44,17 +44,17 @@
 </ul>
 
 <h2 id="judge">Judge</h2>
-<p>touchstone grades <code>rubric</code> checks by calling JEV through OpenRouter's Decisions API from the host (see <a href="../adr/0003-jev-judge-via-openrouter.html">ADR 0003</a>).</p>
+<p>touchstone grades <code>rubric</code> checks by calling JEV through OpenRouter's Decisions API from the host (see <a href="../adr/0003-jev-judge-via-openrouter.html">ADR 0003</a>). The same model, endpoint, and key also pick <a href="suite.html#replies">replies</a> during a run (see <a href="agents.html#replies">Replies in a run</a>).</p>
 <ul>
   <li>Model: <code>typesafe/jev-1.14</code>, pinned per touchstone release. Not configurable.</li>
   <li>Endpoint: <code>POST https://openrouter.ai/api/alpha/decisions</code>. Host env var <code>TOUCHSTONE_JUDGE_URL</code> replaces it; e2e tests use it to point at a local fake.</li>
-  <li>Key: host env var <code>OPENROUTER_API_KEY</code>. Required only if the suite has a <code>rubric</code> check.</li>
+  <li>Key: host env var <code>OPENROUTER_API_KEY</code>. Required only if the suite has a <code>rubric</code> check or a case with <code>replies</code>.</li>
   <li>State sent: <code>prompt</code> (the case prompt), <code>final_message</code> (the agent's final message), and <code>workspace_diff</code>, redacted like result files (see <a href="sandbox.html#redaction">Redaction</a>).</li>
   <li>Question: one yes/no condition question (JEV's <code>noul</code> type) whose instructions are the rubric text.</li>
   <li><code>p_pass</code>: the probability JEV returns that the condition holds.</li>
   <li>Verdict: pass if <code>p_pass</code> is at least 0.5.</li>
   <li><code>p_pass</code> is stored with the check result and shown in the report.</li>
-  <li>One judge call per <code>rubric</code> check per run. A failed call is retried twice; then the run's status is <code>error</code>.</li>
+  <li>One judge call per <code>rubric</code> check per run. A failed call is retried twice; then the run's status is <code>error</code>. The same holds for the calls that pick replies.</li>
 </ul>
 
 <h3>Example</h3>

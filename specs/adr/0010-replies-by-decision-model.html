@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0010 Replies by decision model — touchstone spec</title>
+<link rel="stylesheet" href="../style.css">
+<script src="../nav.js" defer></script>
+</head>
+<body>
+<h1>ADR 0010: Replies to agent questions are picked by a decision model</h1>
+<p>Status: proposed.</p>
+
+<h2>Context</h2>
+<ul>
+  <li>A run has no user, so a skill that asks a question would end the run on it. Cases need scripted answers.</li>
+  <li>The agent words the same question differently every run, and asks questions in a different order. Answers matched by position or by the question's exact words went to the wrong question.</li>
+  <li>The answer text must come from the author. A generated answer would make the test depend on a second model's writing.</li>
+  <li>touchstone already calls JEV for rubric checks (<a href="0003-jev-judge-via-openrouter.html">ADR 0003</a>). JEV returns typed picks with probabilities and writes no text.</li>
+</ul>
+
+<h2>Decision</h2>
+<p>A case lists <code>replies</code>, each an author-written <code>question</code> description and either an <code>answer</code> or <code>stop: true</code>. For each question the agent asks, touchstone has JEV pick the reply whose description fits, or <code>none of these</code>. The picked reply's <code>answer</code> is sent; a <code>stop</code> reply ends the run. Validation requires one <code>stop</code> reply per case with replies, so the author must say what "finished" looks like and an agent's last message that offers more work is not answered by accident. For a multiple-choice question, JEV maps the answer to one of the option labels. Behavior is on <a href="../features/suite.html#replies">Suite file</a> and <a href="../features/agents.html#replies">Agents</a>.</p>
+
+<h2>Alternatives</h2>
+<ul>
+  <li>Answers matched by position (the first draft): breaks when the agent asks in another order or asks more or fewer questions.</li>
+  <li>Answers matched by a regular expression on the question: breaks when the agent rewords the question, which it does between runs.</li>
+  <li>An LLM that writes the answers from an intent: flexible, but its text varies, costs more per call, and puts a second model's judgment inside the test.</li>
+  <li>Stopping only when JEV picks <code>none of these</code>: a broad description such as "an offer to do more work" also fits a final "Want anything else?", so the run would go on by accident. An explicit <code>stop</code> reply, required by validation, puts that decision in the author's hands.</li>
+  <li>A <code>when</code> / <code>say</code> pair with a threshold on JEV's probability: adds a setting; the <code>none of these</code> option gives the same cut-off without one.</li>
+</ul>
+
+<h2>Consequences</h2>
+<ul>
+  <li>Replies need <code>OPENROUTER_API_KEY</code>, like rubrics. A suite with replies can't run without it.</li>
+  <li>Each question costs one or two JEV calls (input tokens only). They are not counted in the run's tokens.</li>
+  <li>A pick can be wrong. The transcript records the chosen reply and its probability so an author can see why.</li>
+  <li>Reply descriptions should be distinct. Two near-identical descriptions make the pick unstable.</li>
+  <li>A reply may answer many questions, so an agent that keeps offering more work can loop. A run sends at most 20 replies and the run's <code>timeout</code> still applies.</li>
+  <li>OpenCode's question tool is cancelled in non-interactive runs, so there only end-of-turn questions can be answered. A channel for its tool is open work.</li>
+  <li>The Decisions API is alpha, as in ADR 0003.</li>
+</ul>
+</body>
+</html>

@@ -49,3 +49,35 @@ func TestGradeRetriesTwiceThenFails(t *testing.T) {
 		t.Fatalf("calls=%d err=%v", calls, err)
 	}
 }
+
+func TestPickSendsOneChoiceQuestion(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_, _ = w.Write([]byte(`{"answers":{"pick":{"type":"choice","choice":"2","probabilities":{"1":0.1,"2":0.9}}}}`))
+	}))
+	defer srv.Close()
+	i, p, err := (&Judge{URL: srv.URL, Key: "k"}).Pick(context.Background(), "Which color?", "Which description fits the question?", []string{"which color", "which size"})
+	if err != nil || i != 1 || p != 0.9 {
+		t.Fatalf("i=%d p=%v err=%v", i, p, err)
+	}
+	if got["model"] != Model || got["state"] != "Which color?" {
+		t.Errorf("request = %v", got)
+	}
+	q := got["questions"].(map[string]any)["pick"].(map[string]any)
+	crit := q["criteria"].(map[string]any)
+	if q["type"] != "choice" || q["instructions"] != "Which description fits the question?" ||
+		len(crit) != 2 || crit["1"] != "which color" || crit["2"] != "which size" {
+		t.Errorf("question = %v", q)
+	}
+}
+
+func TestPickRejectsAnUnknownChoice(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"answers":{"pick":{"type":"choice","choice":"9"}}}`))
+	}))
+	defer srv.Close()
+	if _, _, err := (&Judge{URL: srv.URL}).Pick(context.Background(), "q", "i", []string{"a"}); err == nil {
+		t.Fatal("want an error for a choice that is not an option")
+	}
+}

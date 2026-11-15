@@ -31,6 +31,7 @@ touchstone runs each case of a suite on real coding agents (Claude Code, OpenCod
 - Each main behavior gets a regression case that checks the outcome.
 - Use a `command` check when a command can decide (a file exists, has the right content, tests pass). Use a `rubric` only for what a command can't see, such as the wording of the answer.
 - Write prompts the way a user would; don't name the skill or tool unless users would.
+- Runs are non-interactive: the prompt is the only thing the user says, so a run that reaches a question from the skill ends there. For each case where the skill or server makes the agent ask the user something, add `replies` (see Replies below). A case that tests only that the agent asks needs no `replies`; check the question with a `rubric`.
 
 ## Format
 
@@ -52,6 +53,11 @@ cases:
   - id: csv-to-json             # lowercase letters, digits, -
     prompt: Convert data.csv to data.json, one object per row.
     workspace: evals/fixtures/csv   # optional: copied in as the starting folder
+    replies:                        # optional: answers to questions the agent asks the user
+      - question: which delimiter  # describes the kind of question, in plain words
+        answer: comma               # your text; sent as is
+      - question: the work is finished, or the agent offers optional extras
+        stop: true                  # end the run instead of answering
     checks:
       - skill_loaded: csv-tools
       - command: test -f data.json
@@ -72,6 +78,17 @@ Checks, each a one-key map:
 | `skill_loaded: <skill>` / `skill_not_loaded: <skill>` | The agent loaded / did not load the skill. |
 | `mcp_called: <server>[.<tool>]` / `mcp_not_called: ...` | The agent called / did not call that tool, or any tool of the server. |
 | `rubric: <statement>` | The judge decides the statement is true of the final answer and workspace diff. Needs `OPENROUTER_API_KEY`. |
+
+## Replies
+
+A case with `replies` keeps the conversation going. For each question the agent asks, a small decision model (JEV, through OpenRouter; needs `OPENROUTER_API_KEY`) picks the reply whose `question` describes it best, or none. It matches by meaning, not by wording, because the agent words the same question differently every run.
+
+- A reply has `question` and exactly one of `answer` (your text, sent as is) or `stop: true` (end the run, then run the checks).
+- Every case with `replies` needs at least one `stop` reply. Describe what a finished run looks like, such as "the work is finished, or the agent offers optional extras", so a closing "Want anything else?" does not get answered.
+- Write each `question` as a short description of the kind of question ("which storage to use"), not a quote. Keep the descriptions distinct from one another.
+- For a multiple-choice question (Claude Code's ask tool), the `answer` is the option label, or any text that says which option; the decision model maps it to an option. A question no reply fits gets the option marked "(Recommended)", else the first option.
+- Take the kinds of questions from the skill's instructions, one reply for each question the case should answer. A reply may answer several questions in a run; a run sends at most 20 replies.
+- OpenCode answers only questions the agent asks at the end of a turn, in plain text.
 
 Write a rubric as one statement that is true or false: "The answer gives the temperature in °C", not "Is the answer good?".
 

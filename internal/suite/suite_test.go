@@ -193,3 +193,79 @@ func TestDockerfileHeader(t *testing.T) {
 	_, errs = Load(path, agents, 0)
 	wantErrs(t, errs)
 }
+
+func TestReplies(t *testing.T) {
+	s, errs := load(t, minimal+`    replies:
+      - question: which color
+        answer: blue
+      - question: the work is finished
+        stop: true
+`)
+	wantErrs(t, errs)
+	rs := s.Cases[0].Replies
+	if len(rs) != 2 || rs[0].Question != "which color" || rs[0].Answer != "blue" || rs[0].Stop {
+		t.Fatalf("replies = %+v", rs)
+	}
+	if rs[1].Question != "the work is finished" || !rs[1].Stop || rs[1].Answer != "" {
+		t.Fatalf("stop reply = %+v", rs[1])
+	}
+}
+
+func TestBadReplies(t *testing.T) { // AC-SUITE-13
+	_, errs := load(t, minimal+`    replies:
+      - answer: x
+      - question: ""
+        answer: x
+      - question: q
+        answer: ""
+      - question: q
+        answer: x
+        stop: true
+      - question: q
+      - question: q
+        stop: false
+      - question: q
+        answer: x
+        then: y
+      - question: done
+        stop: true
+`)
+	wantErrs(t, errs,
+		`missing required field "question"`,
+		"question must not be empty",
+		"answer must not be empty",
+		`only one of "answer" and "stop"`,
+		`needs "answer" or "stop: true"`,
+		`stop must be true`,
+		`unknown field "then"`)
+	for i, line := range []int{9, 10, 13, 14, 17, 19, 22} {
+		if errs[i].Line != line {
+			t.Errorf("error %d at line %d, want %d", i, errs[i].Line, line)
+		}
+	}
+}
+
+func TestRepliesNeedStop(t *testing.T) { // AC-SUITE-15
+	_, errs := load(t, minimal+`    replies:
+      - question: which color
+        answer: blue
+`)
+	wantErrs(t, errs, `case "one"`)
+	if errs[0].Line != 9 || !strings.Contains(errs[0].Msg, "stop") {
+		t.Errorf("error = %+v", errs[0])
+	}
+}
+
+func TestHasReplies(t *testing.T) {
+	s, _ := load(t, minimal+`    replies:
+      - question: done
+        stop: true
+`)
+	if !s.HasReplies() {
+		t.Error("HasReplies = false")
+	}
+	s, _ = load(t, minimal)
+	if s.HasReplies() {
+		t.Error("HasReplies = true for a suite without replies")
+	}
+}

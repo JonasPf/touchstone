@@ -26,11 +26,93 @@ var claudeCode = &Agent{
 		}
 		return ".claude.json", map[string]any{"hasCompletedOnboarding": true, "mcpServers": mcp}
 	},
-	command: func(model, prompt string, _ *suite.Suite) []string {
+	command: func(model, prompt string, _ *suite.Suite, replies bool) []string {
+		if replies {
+			// stream-json input keeps the process open for more messages, and the stdio
+			// permission prompt tool is what makes AskUserQuestion available.
+			return []string{"claude", "--print", "--model", model, "--input-format", "stream-json", "--output-format", "stream-json",
+				"--verbose", "--dangerously-skip-permissions", "--permission-prompt-tool", "stdio"}
+		}
 		return []string{"claude", "--print", "--model", model, "--output-format", "stream-json", "--verbose",
 			"--dangerously-skip-permissions", prompt}
 	},
-	parse: parseClaude,
+	dialog: func() Dialog { return claudeDialog{} },
+	parse:  parseClaude,
+}
+
+// claudeDialog talks to Claude Code over its stream-json protocol.
+type claudeDialog struct{}
+
+func (claudeDialog) Start(prompt string) []byte { return claudeUser(prompt) }
+func (claudeDialog) Reply(text string) []byte   { return claudeUser(text) }
+
+func claudeUser(text string) []byte {
+	return jsonLine(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": text}})
+}
+
+func jsonLine(v any) []byte {
+	line, _ := json.Marshal(v)
+	return append(line, '\n')
+}
+
+func (claudeDialog) Read(line []byte) Signal {
+	var ev struct {
+		claudeEvent
+		RequestID string `json:"request_id"`
+		Request   struct {
+			Subtype  string          `json:"subtype"`
+			ToolName string          `json:"tool_name"`
+			Input    json.RawMessage `json:"input"`
+		} `json:"request"`
+	}
+	if json.Unmarshal(line, &ev) != nil {
+		return Signal{}
+	}
+	switch ev.Type {
+	case "result":
+		return Signal{TurnEnd: true, Text: ev.Result, Failed: ev.IsError}
+	case "control_request":
+		if ev.Request.Subtype != "can_use_tool" {
+			return Signal{}
+		}
+		respond := func(body map[string]any) []byte {
+			return jsonLine(map[string]any{"type": "control_response", "response": map[string]any{
+				"subtype": "success", "request_id": ev.RequestID, "response": body}})
+		}
+		in := ev.Request.Input
+		if ev.Request.ToolName != "AskUserQuestion" {
+			return Signal{Write: respond(map[string]any{"behavior": "allow", "updatedInput": in})}
+		}
+		var input struct {
+			Questions []struct {
+				Question string `json:"question"`
+				Options  []struct {
+					Label string `json:"label"`
+				} `json:"options"`
+			} `json:"questions"`
+		}
+		_ = json.Unmarshal(in, &input)
+		ask := &Ask{}
+		for _, q := range input.Questions {
+			question := Question{Text: q.Question}
+			for _, o := range q.Options {
+				question.Options = append(question.Options, o.Label)
+			}
+			ask.Questions = append(ask.Questions, question)
+		}
+		ask.Answer = func(answers []string) []byte {
+			updated := map[string]any{}
+			_ = json.Unmarshal(in, &updated)
+			m := map[string]string{}
+			for i, q := range ask.Questions {
+				m[q.Text] = answers[i]
+			}
+			updated["answers"] = m
+			return respond(map[string]any{"behavior": "allow", "updatedInput": updated})
+		}
+		return Signal{Ask: ask}
+	}
+	return Signal{}
 }
 
 type claudeBlock struct {

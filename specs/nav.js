@@ -28,6 +28,7 @@
     { title: "0007 Keys from host env", path: "adr/0007-keys-from-host-env.html" },
     { title: "0008 Plain-HTML website", path: "adr/0008-website-plain-html.html" },
     { title: "0009 Releases", path: "adr/0009-releases-goreleaser.html" },
+    { title: "0010 Replies by decision model", path: "adr/0010-replies-by-decision-model.html" },
     { group: "Later" },
     { title: "Future ideas", path: "future.html" }
   ];

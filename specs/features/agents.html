@@ -38,7 +38,7 @@
 <ol>
   <li>Installs the suite's skills and MCP servers into the agent's user-level config in the container, never into the workspace.</li>
   <li>Starts the agent in non-interactive mode, with the target's model, all permission prompts auto-approved, and JSON event output.</li>
-  <li>Sends the case prompt as the only user message.</li>
+  <li>Sends the case prompt as the first user message. Later user messages come only from the case's <a href="#replies">replies</a>.</li>
   <li>Converts the agent's event output into the common transcript.</li>
 </ol>
 <p>Because nothing is installed in the workspace, the workspace diff shows only the agent's changes.</p>
@@ -49,6 +49,28 @@
 </table>
 <p><code>${NAME}</code> values are filled in when the MCP config is written.</p>
 <p>OpenCode starts MCP servers in the background and doesn't wait for them before its first model call, so a server that <code>npx</code> or <code>uvx</code> still has to download would miss the first turn. The wait makes every server connected or failed before the agent starts; the status goes to the agent's stderr.</p>
+
+<h2 id="replies">Replies in a run</h2>
+<p>For a case with <a href="suite.html#replies"><code>replies</code></a>, touchstone keeps the agent process open and talks to it from the host. A case without <code>replies</code> runs the commands above unchanged.</p>
+<h3>Picking a reply</h3>
+<ul>
+  <li>For each question, touchstone makes one JEV call (see <a href="checks.html#judge">Judge</a>): a <code>choice</code> question whose options are the case's reply <code>question</code> descriptions plus <code>none of these</code>, over the text of the agent's question as state.</li>
+  <li>JEV's top option decides. <code>none of these</code> means no reply describes it.</li>
+  <li>A reply with <code>stop: true</code> is picked like any other; its description should say what a finished or optional-extra message looks like. Validation requires one in every case with replies.</li>
+  <li>The pick is recorded in the transcript as <code>reply</code> on the event that carries the answer: <code>question</code> (the reply's description, or null when a default was used) and <code>p</code> (JEV's probability for the pick, or null for a default).</li>
+</ul>
+<h3>Where questions come from</h3>
+<ul>
+  <li><b>End of turn (both agents):</b> the agent's last message of a turn is the question. A picked reply's <code>answer</code> is sent as the next user message and the agent continues. A picked <code>stop</code> reply, or <code>none of these</code>, ends the run normally and its checks run. <code>opencode</code> continues with <code>opencode run --continue</code> on the same server.</li>
+  <li><b>Ask tool (<code>claude-code</code> only):</b> in a run with replies, Claude Code is started with <code>--input-format stream-json --permission-prompt-tool stdio</code>, which makes its <code>AskUserQuestion</code> tool available (<code>--print</code> alone does not offer it, so the model asks in plain text). Each question has option labels. The picked reply's <code>answer</code> becomes the choice: the option whose label equals it (ignoring case); else a second JEV <code>choice</code> call over the option labels, with the <code>answer</code> as its instructions. If no reply with an <code>answer</code> is picked (<code>none of these</code>, or a <code>stop</code> reply, since a tool call can't end the run), the choice is the option whose label ends in <code>(Recommended)</code>, else the first option. The call is always answered. Other permission requests are approved, as everywhere else.</li>
+  <li><code>opencode</code> has the end-of-turn replies only: its question tool is cancelled in non-interactive runs.</li>
+</ul>
+<h3>Limits</h3>
+<ul>
+  <li>The run's <code>timeout</code> covers the whole conversation. At most 20 replies are sent per run.</li>
+  <li>Token totals are summed over the turns. JEV calls are not counted.</li>
+  <li>A reply sent at the end of a turn is a <code>message</code> event with role <code>user</code> after the agent's events so far. An answered ask-tool call is the agent's <code>tool_call</code> and its <code>tool_result</code>.</li>
+</ul>
 
 <h2 id="transcript">Transcript</h2>
 <p>The common transcript is a list of events, one JSON object per line.</p>
@@ -79,6 +101,17 @@
   <li id="AC-AGENT-7"><strong>AC-AGENT-7</strong> For each agent, a call to tool <code>forecast</code> on server <code>weather</code> appears in the transcript with <code>mcp: {server: "weather", tool: "forecast"}</code>.</li>
   <li id="AC-AGENT-8"><strong>AC-AGENT-8</strong> For each agent, a skill load appears in the transcript with <code>skill</code> set to the skill's name.</li>
   <li id="AC-AGENT-9"><strong>AC-AGENT-9</strong> An agent that exits non-zero gives the run status <code>error</code> with the agent's last 20 lines of stderr.</li>
+  <li id="AC-AGENT-10"><strong>AC-AGENT-10</strong>
+    <b>Given</b> a case with the replies <code>question: which color, answer: A</code>, <code>question: which size, answer: B</code>, and <code>question: the work is finished, stop: true</code><br>
+    <b>When</b> the agent ends a turn asking "Which color?", and JEV picks the first reply; the agent then ends another turn with "Done. Want anything else?", and JEV picks the <code>stop</code> reply<br>
+    <b>Then</b>, for each agent, <code>A</code> is sent as the next user message, after the question and with <code>reply.question</code> <code>which color</code> and a <code>p</code>; the run ends there with its checks run, and <code>B</code> is never sent</li>
+  <li id="AC-AGENT-17"><strong>AC-AGENT-17</strong> When JEV picks <code>none of these</code> for an end-of-turn message, the run ends and its checks run, as for a <code>stop</code> reply.</li>
+  <li id="AC-AGENT-11"><strong>AC-AGENT-11</strong> For a case without <code>replies</code>, the agent runs as before: Claude Code is not started with <code>--input-format</code>, and no JEV call is made.</li>
+  <li id="AC-AGENT-12"><strong>AC-AGENT-12</strong> When Claude Code calls <code>AskUserQuestion</code> with the options Red and Blue and the picked reply's answer is <code>blue</code>, the call's <code>tool_result</code> holds the answer "Blue", and no second JEV call is made.</li>
+  <li id="AC-AGENT-13"><strong>AC-AGENT-13</strong> When the picked reply's answer is "Whatever you recommend" and Claude Code's options are Plain files and SQLite, a second JEV call chooses between those labels, and its pick is the answer.</li>
+  <li id="AC-AGENT-14"><strong>AC-AGENT-14</strong> When JEV picks <code>none of these</code> for an <code>AskUserQuestion</code> call with the options SQLite and Plain files (Recommended), the answer is "Plain files (Recommended)"; with the options SQLite and Plain files, it is "SQLite".</li>
+  <li id="AC-AGENT-15"><strong>AC-AGENT-15</strong> One reply answers two questions of the same run, and the run ends after the 20th reply is sent.</li>
+  <li id="AC-AGENT-16"><strong>AC-AGENT-16</strong> When the JEV call that picks a reply fails 3 times in a row, the run's status is <code>error</code>.</li>
 </ul>
 </body>
 </html>

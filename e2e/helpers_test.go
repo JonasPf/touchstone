@@ -309,6 +309,7 @@ type fakeJudge struct {
 var (
 	pRule        = regexp.MustCompile(`p=([0-9.]+)`)
 	outcomesRule = regexp.MustCompile(`outcomes=([a-z,]+)`)
+	pickRule     = regexp.MustCompile(`pick=([0-9]+)`)
 )
 
 func newFakeJudge(t *testing.T) *fakeJudge {
@@ -326,9 +327,15 @@ func (f *fakeJudge) serve(w http.ResponseWriter, r *http.Request) {
 	f.requests = append(f.requests, req)
 	q, _ := req["questions"].(map[string]any)
 	var id, rubric string
+	var question map[string]any
 	for k, v := range q {
 		id = k
-		rubric, _ = v.(map[string]any)["instructions"].(string)
+		question, _ = v.(map[string]any)
+		rubric, _ = question["instructions"].(string)
+	}
+	if question["type"] == "choice" {
+		f.choose(w, req, id, question)
+		return
 	}
 	state, _ := req["state"].(map[string]any)
 	key := rubric + "\x00" + fmt.Sprint(state["final_message"])
@@ -356,6 +363,63 @@ func (f *fakeJudge) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewEncoder(w).Encode(map[string]any{"id": "gen-fake", "model": "typesafe/jev-1.14",
 		"answers": map[string]any{id: map[string]any{"type": "noul", "noul": p}}})
+}
+
+// choose answers a choice question: with "pick=N" in the instructions it picks option N;
+// otherwise it picks the first option whose description appears in the state (ignoring
+// case), or the option described "none of these". A state with "FAILJUDGE" gets HTTP 500.
+func (f *fakeJudge) choose(w http.ResponseWriter, req map[string]any, id string, question map[string]any) {
+	state, _ := req["state"].(string)
+	if strings.Contains(state, "FAILJUDGE") {
+		http.Error(w, "fake judge error", http.StatusInternalServerError)
+		return
+	}
+	crit, _ := question["criteria"].(map[string]any)
+	instructions, _ := question["instructions"].(string)
+	var keys []string
+	for i := 1; i <= len(crit); i++ {
+		keys = append(keys, strconv.Itoa(i))
+	}
+	pick := ""
+	if m := pickRule.FindStringSubmatch(instructions); m != nil {
+		pick = m[1]
+	}
+	for _, k := range keys {
+		desc, _ := crit[k].(string)
+		if pick == "" && desc != "none of these" && strings.Contains(strings.ToLower(state), strings.ToLower(desc)) {
+			pick = k
+		}
+	}
+	for _, k := range keys {
+		if desc, _ := crit[k].(string); pick == "" && desc == "none of these" {
+			pick = k
+		}
+	}
+	if pick == "" {
+		pick = "1"
+	}
+	probs := map[string]float64{}
+	for _, k := range keys {
+		probs[k] = 0.1 / float64(max(len(keys)-1, 1))
+	}
+	probs[pick] = 0.9
+	_ = json.NewEncoder(w).Encode(map[string]any{"id": "gen-fake", "model": "typesafe/jev-1.14",
+		"answers": map[string]any{id: map[string]any{"type": "choice", "choice": pick, "probabilities": probs}}})
+}
+
+// choiceRequests returns the requests with a choice question.
+func (f *fakeJudge) choiceRequests() []map[string]any {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []map[string]any
+	for _, r := range f.requests {
+		for _, v := range r["questions"].(map[string]any) {
+			if v.(map[string]any)["type"] == "choice" {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
 }
 
 // waitFor polls cond until it holds or the timeout ends.

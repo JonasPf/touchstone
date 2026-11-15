@@ -77,7 +77,15 @@ type Case struct {
 	ID        string
 	Prompt    string
 	Workspace string // absolute path, or "" for an empty workspace
+	Replies   []Reply
 	Checks    []Check
+}
+
+// Reply answers, or ends the run on, a question the agent asks the user.
+type Reply struct {
+	Question string // describes the kind of question, read by meaning
+	Answer   string // sent to the agent; empty for a stop reply
+	Stop     bool   // end the run instead of answering
 }
 
 // Check is one pass/fail test.
@@ -87,6 +95,16 @@ type Check struct {
 }
 
 func (c Check) String() string { return c.Type + ": " + c.Value }
+
+// HasReplies reports whether any case has replies.
+func (s *Suite) HasReplies() bool {
+	for _, c := range s.Cases {
+		if len(c.Replies) > 0 {
+			return true
+		}
+	}
+	return false
+}
 
 // HasRubric reports whether any case has a rubric check.
 func (s *Suite) HasRubric() bool {
@@ -471,7 +489,7 @@ func (p *parser) cases(n *yaml.Node) {
 	}
 	ids := map[string]bool{}
 	for _, item := range items {
-		f := p.fields(item, "case", "id", "prompt", "workspace", "checks")
+		f := p.fields(item, "case", "id", "prompt", "workspace", "replies", "checks")
 		if f == nil {
 			continue
 		}
@@ -498,6 +516,9 @@ func (p *parser) cases(n *yaml.Node) {
 		if v := f["workspace"]; v != nil {
 			c.Workspace, _ = p.path(v, "workspace", true)
 		}
+		if v := f["replies"]; v != nil {
+			c.Replies = p.replies(v, c.ID)
+		}
 		if v := f["checks"]; v != nil {
 			checks := p.seq(v, "checks")
 			if v.Kind == yaml.SequenceNode && len(checks) == 0 {
@@ -513,6 +534,56 @@ func (p *parser) cases(n *yaml.Node) {
 		}
 		p.s.Cases = append(p.s.Cases, c)
 	}
+}
+
+func (p *parser) replies(n *yaml.Node, caseID string) []Reply {
+	var out []Reply
+	sawStop := false
+	for _, item := range p.seq(n, "replies") {
+		f := p.fields(item, "reply", "question", "answer", "stop")
+		if f == nil {
+			continue
+		}
+		var r Reply
+		ok := true
+		if v := f["question"]; v != nil {
+			var good bool
+			r.Question, good = p.str(v, "question")
+			ok = ok && good
+		} else {
+			p.errf(item, "reply is missing required field \"question\"")
+			ok = false
+		}
+		if v := f["answer"]; v != nil {
+			var good bool
+			r.Answer, good = p.str(v, "answer")
+			ok = ok && good
+		}
+		if v := f["stop"]; v != nil {
+			sawStop = true
+			if v.Tag == "!!bool" && v.Value == "true" {
+				r.Stop = true
+			} else {
+				p.errf(v, "stop must be true")
+				ok = false
+			}
+		}
+		switch {
+		case f["answer"] != nil && f["stop"] != nil:
+			p.errf(item, "reply may have only one of \"answer\" and \"stop\"")
+			ok = false
+		case f["answer"] == nil && f["stop"] == nil:
+			p.errf(item, "reply needs \"answer\" or \"stop: true\"")
+			ok = false
+		}
+		if ok {
+			out = append(out, r)
+		}
+	}
+	if n.Kind == yaml.SequenceNode && !sawStop {
+		p.errf(n, "case %q has replies but none with \"stop: true\"; add one that describes the agent being finished", caseID)
+	}
+	return out
 }
 
 func (p *parser) check(n *yaml.Node) (Check, bool) {

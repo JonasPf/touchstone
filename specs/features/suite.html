@@ -69,8 +69,34 @@ cases:
   <tr><td><code>id</code></td><td>yes</td><td>Unique. Lowercase letters, digits, and <code>-</code>.</td></tr>
   <tr><td><code>prompt</code></td><td>yes</td><td>The task given to the agent.</td></tr>
   <tr><td><code>workspace</code></td><td>no</td><td>Fixture folder copied in as the starting workspace. Default: empty folder.</td></tr>
+  <tr><td><code>replies</code></td><td>no</td><td>Answers to questions the agent asks the user. See <a href="#replies">Replies</a>.</td></tr>
   <tr><td><code>checks</code></td><td>yes</td><td>At least one check. See <a href="checks.html">Checks</a>.</td></tr>
 </table>
+
+<h2 id="replies">Replies</h2>
+<p>A run is non-interactive: the prompt is the only thing the user says. A skill that asks the user something would end the run on its question. A case's <code>replies</code> answer such questions, so the run goes on. Which reply answers which question is decided by a decision model, because the agent words the same question differently each run (see <a href="../adr/0010-replies-by-decision-model.html">ADR 0010</a>). How the agents do it: <a href="agents.html#replies">Replies in a run</a>.</p>
+<pre><code>- id: pick-target
+  prompt: Write evals for ./my-skill
+  replies:
+    - question: which agent or model to run on
+      answer: claude-code:claude-sonnet-5-5
+    - question: the agent says the work is finished, or offers optional extras
+      stop: true
+  checks:
+    - command: test -f touchstone.yaml</code></pre>
+<table>
+  <tr><th>Field</th><th>Required</th><th>Meaning</th></tr>
+  <tr><td><code>question</code></td><td>yes</td><td>A description of the kind of question this reply answers, in plain words. It is read by meaning, not matched against the agent's wording.</td></tr>
+  <tr><td><code>answer</code></td><td>one of the two</td><td>The answer, written by the author. touchstone never generates answer text.</td></tr>
+  <tr><td><code>stop</code></td><td>one of the two</td><td><code>true</code>: when this reply is picked, touchstone sends nothing and ends the run, and its checks run. Use it for messages that mean the agent is done.</td></tr>
+</table>
+<ul>
+  <li>Each reply has exactly one of <code>answer</code> and <code>stop</code>. A case with <code>replies</code> needs at least one <code>stop</code> reply, so the author has decided what "finished" looks like.</li>
+  <li>A reply may answer any number of questions in a run. A run sends at most 20 replies; after the 20th, the run ends and its checks run.</li>
+  <li>A question that no reply describes is not answered. What that does is on <a href="agents.html#replies">Replies in a run</a>.</li>
+  <li>A case without <code>replies</code> is one turn, as before.</li>
+  <li>Picking the reply needs the judge's endpoint and key (see <a href="checks.html#judge">Judge</a>).</li>
+</ul>
 
 <h2 id="validation">Validation</h2>
 <p><code>touchstone validate [path]</code> checks a suite file and prints <code>ok</code> if it is valid. <code>touchstone run</code> runs the same checks before starting any container. Any error gives exit code 2 and lists every error with its YAML line. Path default: <code>./touchstone.yaml</code>.</p>
@@ -98,6 +124,12 @@ cases:
   <li id="AC-SUITE-10"><strong>AC-SUITE-10</strong> <code>touchstone validate</code> on a valid suite prints <code>ok</code>, exits 0, and starts no container.</li>
   <li id="AC-SUITE-11"><strong>AC-SUITE-11</strong> <code>touchstone validate</code> on a suite with two errors exits 2 and lists both with their lines.</li>
   <li id="AC-SUITE-12"><strong>AC-SUITE-12</strong> <code>touchstone validate</code> on a suite using an unset <code>${WEATHER_KEY}</code> exits 0.</li>
+  <li id="AC-SUITE-13"><strong>AC-SUITE-13</strong> A reply without <code>question</code>, with an empty <code>question</code> or <code>answer</code>, with both <code>answer</code> and <code>stop</code> or neither, with <code>stop: false</code>, or with an unknown field fails validation, naming the problem and its line.</li>
+  <li id="AC-SUITE-15"><strong>AC-SUITE-15</strong> A case whose <code>replies</code> has no <code>stop</code> reply fails validation, naming the case and its line.</li>
+  <li id="AC-SUITE-14"><strong>AC-SUITE-14</strong>
+    <b>Given</b> a suite with a case that has <code>replies</code> and no <code>rubric</code> check<br>
+    <b>When</b> <code>OPENROUTER_API_KEY</code> is not set<br>
+    <b>Then</b> <code>touchstone run</code> exits 2 before starting any container</li>
 </ul>
 </body>
 </html>

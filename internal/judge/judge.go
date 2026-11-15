@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -41,77 +42,108 @@ type State struct {
 }
 
 type question struct {
-	Type         string `json:"type"`
-	Instructions string `json:"instructions"`
+	Type         string            `json:"type"`
+	Instructions string            `json:"instructions"`
+	Criteria     map[string]string `json:"criteria,omitempty"` // choice only: option id -> description
 }
 
 type request struct {
 	Model     string              `json:"model"`
-	State     State               `json:"state"`
+	State     any                 `json:"state"`
 	Questions map[string]question `json:"questions"`
 }
 
-// questionID is the id of the one question in each request.
-const questionID = "rubric"
+type answer struct {
+	Type          string             `json:"type"`
+	Noul          *float64           `json:"noul"`
+	Choice        string             `json:"choice"`
+	Probabilities map[string]float64 `json:"probabilities"`
+}
 
-// Grade returns p_pass: the probability JEV gives that the run meets rubric.
-func (j *Judge) Grade(ctx context.Context, state State, rubric string) (float64, error) {
-	body, err := json.Marshal(request{Model: Model, State: state,
-		Questions: map[string]question{questionID: {Type: "noul", Instructions: rubric}}})
+// ask sends one question, retrying failed calls, and returns its answer.
+func (j *Judge) ask(ctx context.Context, state any, id string, q question) (answer, error) {
+	body, err := json.Marshal(request{Model: Model, State: state, Questions: map[string]question{id: q}})
 	if err != nil {
-		return 0, err
+		return answer{}, err
 	}
 	var lastErr error
 	for attempt := range Attempts {
 		if attempt > 0 {
 			select {
 			case <-ctx.Done():
-				return 0, ctx.Err()
+				return answer{}, ctx.Err()
 			case <-time.After(j.Retry * time.Duration(attempt)):
 			}
 		}
-		p, err := j.call(ctx, body)
+		a, err := j.call(ctx, body, id)
 		if err == nil {
-			return p, nil
+			return a, nil
 		}
 		lastErr = err
 	}
-	return 0, fmt.Errorf("judge failed %d times: %w", Attempts, lastErr)
+	return answer{}, fmt.Errorf("judge failed %d times: %w", Attempts, lastErr)
 }
 
-func (j *Judge) call(ctx context.Context, body []byte) (float64, error) {
+// Grade returns p_pass: the probability JEV gives that the run meets rubric.
+func (j *Judge) Grade(ctx context.Context, state State, rubric string) (float64, error) {
+	a, err := j.ask(ctx, state, "rubric", question{Type: "noul", Instructions: rubric})
+	if err != nil {
+		return 0, err
+	}
+	if a.Type != "noul" || a.Noul == nil {
+		return 0, fmt.Errorf("judge failed: response has no noul answer")
+	}
+	return *a.Noul, nil
+}
+
+// Pick returns the index of the option JEV picks for state, and its probability. Each option
+// describes one choice; instructions is the question.
+func (j *Judge) Pick(ctx context.Context, state, instructions string, options []string) (int, float64, error) {
+	crit := make(map[string]string, len(options))
+	for i, o := range options {
+		crit[strconv.Itoa(i+1)] = o
+	}
+	a, err := j.ask(ctx, state, "pick", question{Type: "choice", Instructions: instructions, Criteria: crit})
+	if err != nil {
+		return 0, 0, err
+	}
+	i, convErr := strconv.Atoi(a.Choice)
+	if a.Type != "choice" || convErr != nil || i < 1 || i > len(options) {
+		return 0, 0, fmt.Errorf("judge failed: response has no valid choice (%q)", a.Choice)
+	}
+	return i - 1, a.Probabilities[a.Choice], nil
+}
+
+func (j *Judge) call(ctx context.Context, body []byte, id string) (answer, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, j.URL, bytes.NewReader(body))
 	if err != nil {
-		return 0, err
+		return answer{}, err
 	}
 	req.Header.Set("Authorization", "Bearer "+j.Key)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return 0, err
+		return answer{}, err
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return 0, err
+		return answer{}, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return 0, fmt.Errorf("HTTP %d: %s", resp.StatusCode, bytes.TrimSpace(data))
+		return answer{}, fmt.Errorf("HTTP %d: %s", resp.StatusCode, bytes.TrimSpace(data))
 	}
 	var out struct {
-		Answers map[string]struct {
-			Type string   `json:"type"`
-			Noul *float64 `json:"noul"`
-		} `json:"answers"`
+		Answers map[string]answer `json:"answers"`
 	}
 	if err := json.Unmarshal(data, &out); err != nil {
-		return 0, fmt.Errorf("bad response: %w", err)
+		return answer{}, fmt.Errorf("bad response: %w", err)
 	}
-	a, ok := out.Answers[questionID]
-	if !ok || a.Type != "noul" || a.Noul == nil {
-		return 0, fmt.Errorf("response has no noul answer: %s", bytes.TrimSpace(data))
+	a, ok := out.Answers[id]
+	if !ok {
+		return answer{}, fmt.Errorf("response has no answer %q: %s", id, bytes.TrimSpace(data))
 	}
-	return *a.Noul, nil
+	return a, nil
 }

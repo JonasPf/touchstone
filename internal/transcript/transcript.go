@@ -20,6 +20,13 @@ type MCPRef struct {
 	Tool   string `json:"tool"`
 }
 
+// ReplyRef says which of the case's replies answered a question: Question is the reply's
+// description (nil when a default was used), P the probability JEV gave it.
+type ReplyRef struct {
+	Question *string  `json:"question"`
+	P        *float64 `json:"p"`
+}
+
 // Event is one transcript entry. Which fields apply depends on Type.
 type Event struct {
 	Type string
@@ -27,6 +34,9 @@ type Event struct {
 	// message
 	Role string
 	Text string
+
+	// message from a reply, and tool_result of an answered ask-tool call
+	Reply *ReplyRef
 
 	// tool_call and tool_result
 	ID      string
@@ -47,10 +57,11 @@ func (e Event) MarshalJSON() ([]byte, error) {
 	switch e.Type {
 	case Message:
 		return json.Marshal(struct {
-			Type string `json:"type"`
-			Role string `json:"role"`
-			Text string `json:"text"`
-		}{e.Type, e.Role, e.Text})
+			Type  string    `json:"type"`
+			Role  string    `json:"role"`
+			Text  string    `json:"text"`
+			Reply *ReplyRef `json:"reply,omitempty"`
+		}{e.Type, e.Role, e.Text, e.Reply})
 	case ToolCall:
 		input := e.Input
 		if len(input) == 0 {
@@ -66,11 +77,12 @@ func (e Event) MarshalJSON() ([]byte, error) {
 		}{e.Type, e.ID, e.Tool, input, e.MCP, e.Skill})
 	case ToolResult:
 		return json.Marshal(struct {
-			Type    string `json:"type"`
-			ID      string `json:"id"`
-			Output  string `json:"output"`
-			IsError bool   `json:"is_error"`
-		}{e.Type, e.ID, e.Output, e.IsError})
+			Type    string    `json:"type"`
+			ID      string    `json:"id"`
+			Output  string    `json:"output"`
+			IsError bool      `json:"is_error"`
+			Reply   *ReplyRef `json:"reply,omitempty"`
+		}{e.Type, e.ID, e.Output, e.IsError, e.Reply})
 	default:
 		return json.Marshal(struct {
 			Type         string `json:"type"`
@@ -101,14 +113,21 @@ func FinalMessage(events []Event) string {
 	return ""
 }
 
-// Tokens returns the run's token totals from its usage event, or nils.
+// Tokens returns the run's token totals, summed over its usage events (one per turn), or nils.
 func Tokens(events []Event) (in, out *int64) {
+	var i, o int64
+	found := false
 	for _, e := range events {
-		if e.Type == Usage {
-			return e.InputTokens, e.OutputTokens
+		if e.Type == Usage && e.InputTokens != nil && e.OutputTokens != nil {
+			found = true
+			i += *e.InputTokens
+			o += *e.OutputTokens
 		}
 	}
-	return nil, nil
+	if !found {
+		return nil, nil
+	}
+	return &i, &o
 }
 
 // SkillLoaded reports whether any tool call loaded the named skill.

@@ -35,7 +35,8 @@ type Agent struct {
 	install     string // Dockerfile lines that install the pinned CLI
 	skillsDir   string // user-level skills folder, relative to the home folder
 	config      func(servers []suite.MCPServer, lookup func(string) string) (string, any)
-	command     func(model, prompt string, s *suite.Suite) []string
+	command     func(model, prompt string, s *suite.Suite, replies bool) []string
+	dialog      func() Dialog
 	parse       func(out []byte, m mapper) ([]transcript.Event, string)
 }
 
@@ -64,9 +65,10 @@ func Get(name string) *Agent {
 // Dockerfile returns the agent's image Dockerfile.
 func (a *Agent) Dockerfile() string { return baseDockerfile + a.install }
 
-// Command returns the argv that runs the agent non-interactively on prompt.
-func (a *Agent) Command(model, prompt string, s *suite.Suite) []string {
-	return a.command(model, prompt, s)
+// Command returns the argv that runs the agent non-interactively on prompt. With replies,
+// the agent stays open for a conversation (see Dialog) and reads its input from stdin.
+func (a *Agent) Command(model, prompt string, s *suite.Suite, replies bool) []string {
+	return a.command(model, prompt, s, replies)
 }
 
 // LoginSource says where the agent's stored login comes from, for messages.
@@ -121,14 +123,6 @@ func (a *Agent) HomeFiles(s *suite.Suite, lookup func(string) string) ([]docker.
 		return nil, err
 	}
 	return append(files, docker.File{Path: name, Mode: 0o600, Data: data.Bytes()}), nil
-}
-
-// Transcript converts the agent's stdout into the common transcript, starting with the
-// prompt as the user message. agentErr is set when the agent reported a failure.
-func (a *Agent) Transcript(prompt string, stdout []byte, s *suite.Suite) (events []transcript.Event, agentErr string) {
-	events, agentErr = a.parse(stdout, mapper{s: s})
-	head := transcript.Event{Type: transcript.Message, Role: "user", Text: prompt}
-	return append([]transcript.Event{head}, events...), agentErr
 }
 
 // mapper maps native tool calls to MCP servers and skills of the suite.

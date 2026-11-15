@@ -91,11 +91,32 @@ cases:
   <li>The workspace diff in the report shows every change the agent made to the fixture.</li>
 </ul>
 
+<h2>Skills that ask questions</h2>
+<p>A run has no user: the prompt is the only thing the agent hears. If your skill asks the user something, the run would end at the question. Give the case <code>replies</code> to answer it:</p>
+<pre>  - id: greet-in-german
+    prompt: Write me a greeting file.
+    replies:
+      - question: which language the greeting should be in
+        answer: German
+      - question: the work is finished, or the agent offers optional extras
+        stop: true
+    checks:
+      - command: test -s greeting.txt</pre>
+<ul>
+  <li>For each question the agent asks, a small decision model picks the reply whose <code>question</code> describes it best. It goes by meaning, not wording, so the agent may phrase the question differently each run. This needs <code>OPENROUTER_API_KEY</code>, like a <code>rubric</code>.</li>
+  <li>Write <code>question</code> as a short description of the kind of question, not a quote, and keep the descriptions distinct.</li>
+  <li><code>answer</code> is your text, sent as is. For a multiple-choice question (Claude Code's ask tool), the model maps it to an option; a question no reply fits gets the option marked "(Recommended)", or else the first.</li>
+  <li>A reply with <code>stop: true</code> ends the run and runs the checks. Every case with <code>replies</code> needs one, so a closing "Want anything else?" is not answered by accident.</li>
+  <li>A reply may answer several questions. A run sends at most 20 replies.</li>
+  <li>OpenCode answers only questions asked in plain text at the end of a turn.</li>
+  <li>To test only that the skill asks, leave out <code>replies</code> and check the question with a <code>rubric</code>.</li>
+</ul>
+
 <h2>Runs and passes</h2>
 <p>Models don't answer the same way twice, so each case runs several times per target.</p>
 <ul>
   <li>Defaults: <code>runs: 3</code>, <code>min_passes: 2</code>.</li>
-  <li>While you iterate, use <code>touchstone run --runs 1</code>: every case once, at a third of the cost.</li>
+  <li>While you iterate, use <code>touchstone run --runs 1</code>: every case once, at a third of the cost. Add <code>--case ID</code> to run just one case.</li>
   <li>A case that passes only 1 of 3 runs is flaky. Make the prompt clearer, or fix your skill's description, before you raise <code>runs</code>.</li>
 </ul>
 <p>All fields and defaults: <a href="../spec/features/suite.html">Suite file</a>.</p>

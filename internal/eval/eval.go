@@ -119,6 +119,8 @@ func preflight(s *suite.Suite, o Options, logins map[string][]byte) []string {
 	}
 	if s.HasRubric() && o.env(judge.KeyEnv) == "" {
 		problems = append(problems, fmt.Sprintf("the suite has rubric checks, which need %s", judge.KeyEnv))
+	} else if s.HasReplies() && o.env(judge.KeyEnv) == "" {
+		problems = append(problems, fmt.Sprintf("the suite has replies, which need %s", judge.KeyEnv))
 	}
 	return problems
 }

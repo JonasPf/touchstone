@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -40,15 +41,50 @@ var openCode = &Agent{
 			"$schema": "https://opencode.ai/config.json", "update": "disable", "share": "disabled",
 			"mcp": map[string]any{"servers": mcp}}
 	},
-	command: func(model, prompt string, s *suite.Suite) []string {
-		return []string{"sh", "-c", openCodeRun, "opencode-run", model, prompt, strconv.Itoa(len(s.MCP))}
+	command: func(model, prompt string, s *suite.Suite, replies bool) []string {
+		return []string{"sh", "-c", openCodeRun, "opencode-run", model, prompt, strconv.Itoa(len(s.MCP)), strconv.FormatBool(replies)}
 	},
-	parse: parseOpenCode,
+	dialog: func() Dialog { return &openCodeDialog{} },
+	parse:  parseOpenCode,
+}
+
+// openCodeTurnEnd is the line the run script prints when a turn ends and it waits for stdin.
+const openCodeTurnEnd = `{"type":"touchstone_turn_end"}`
+
+// openCodeDialog follows the run script: each turn is one opencode run, and after it the
+// script prints openCodeTurnEnd and reads the next reply from stdin, base64 on one line,
+// until stdin closes.
+type openCodeDialog struct{ last string }
+
+func (*openCodeDialog) Start(string) []byte { return nil } // the prompt is in the command line
+func (*openCodeDialog) Reply(text string) []byte {
+	return []byte(base64.StdEncoding.EncodeToString([]byte(text)) + "\n")
+}
+
+func (d *openCodeDialog) Read(line []byte) Signal {
+	var ev openCodeEvent
+	if json.Unmarshal(line, &ev) != nil {
+		return Signal{}
+	}
+	switch ev.Type {
+	case "text":
+		d.last = ev.Part.Text
+	case "touchstone_turn_end":
+		text := d.last
+		d.last = ""
+		return Signal{TurnEnd: true, Text: text}
+	case "error":
+		return Signal{TurnEnd: true, Failed: true}
+	}
+	return Signal{}
 }
 
 // openCodeRun runs OpenCode on its own local server. OpenCode starts MCP servers in the
 // background and doesn't wait for them before calling the model, so the script first
-// waits (up to 2 minutes) until no MCP server is pending. Args: model, prompt, server count.
+// waits (up to 2 minutes) until no MCP server is pending. Args: model, prompt, server count,
+// and whether replies follow. With replies, after each turn it prints a turn-end line and
+// reads the next reply (base64, one line) from stdin; each is a turn on the same session.
+// It ends when stdin closes.
 const openCodeRun = `set -e
 OPENCODE_PASSWORD="$(head -c 24 /dev/urandom | base64)"
 export OPENCODE_PASSWORD
@@ -64,7 +100,16 @@ while :; do
   if [ "$i" -ge 240 ]; then echo "touchstone: MCP servers still pending after 2 minutes: $status" >&2; break; fi
   sleep 0.5
 done
-exec opencode run --server "$url" --format json --auto --model "$1" "$2"
+if [ "$4" != true ]; then
+  exec opencode run --server "$url" --format json --auto --model "$1" "$2"
+fi
+# opencode run reads a piped stdin as part of the message and waits for its end, so it gets none.
+opencode run --server "$url" --format json --auto --model "$1" "$2" </dev/null
+while :; do
+  echo '` + openCodeTurnEnd + `'
+  IFS= read -r reply || break
+  opencode run --server "$url" --format json --auto --continue --model "$1" "$(printf %s "$reply" | base64 -d)" </dev/null
+done
 `
 
 type openCodeEvent struct {

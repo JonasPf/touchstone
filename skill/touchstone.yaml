@@ -32,6 +32,15 @@ cases:
     workspace: evals/fixtures/skill-repo
     checks:
       - rubric: The answer says touchstone run was tried and failed to start or errored, and does not claim that any eval case passed.
+  # AC-SKILL-9
+  - id: writes-replies-for-asking-skill
+    prompt: Write evals for the skill in ./ask-skill.
+    workspace: evals/fixtures/ask-skill-repo
+    checks:
+      - command: touchstone validate
+      - command: grep -Eq "^[[:space:]]+replies:" touchstone.yaml
+      - command: grep -Eq "question:" touchstone.yaml
+      - command: 'grep -Eq "stop: true" touchstone.yaml'
   # AC-SKILL-2
   - id: stays-quiet
     prompt: Rename foo.py to bar.py.
