@@ -26,7 +26,7 @@
   section.detail { margin-top:1.5rem; }
   section.detail h2 { font-size:1.15rem; }
   .run { border:1px solid var(--border); border-radius:6px; margin:.6rem 0; }
-  .run > summary { padding:.5rem .7rem; cursor:pointer; display:flex; flex-wrap:wrap; gap:.3rem 1rem; }
+  .run > summary { padding:.5rem .7rem; cursor:pointer; display:flex; flex-wrap:wrap; gap:.3rem 1rem }
   .st { font-weight:700; } .st.pass { color:var(--pass); } .st.fail { color:var(--fail); } .st.error { color:var(--err); }
   .run .body { padding:.2rem .9rem .9rem; border-top:1px solid var(--border); }
   ul.checks { list-style:none; padding:0; margin:.5rem 0; }
@@ -37,7 +37,8 @@
   .ev.user { --ev-accent:var(--user); }
   .ev.assistant { --ev-accent:var(--agent); }
   .ev.tool-call, .ev.tool-result { --ev-accent:var(--tool); }
-  .ev details summary { cursor:pointer; color:var(--muted); }
+  .ev details summary { cursor:pointer; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ev details[open] summary { white-space:pre-wrap; overflow-wrap:anywhere; }
   .ev .is-error { color:var(--fail); }
   pre.diff { font:13px/1.45 ui-monospace,Menlo,monospace; background:var(--panel); padding:.6rem; border-radius:4px; overflow-x:auto; margin:0; white-space:pre-wrap; }
   .add { color:var(--pass); } .del { color:var(--fail); }
