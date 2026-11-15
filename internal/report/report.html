@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>touchstone report</title>
 <style>
-  :root { --fg:#1d1d1f; --muted:#5f6368; --bg:#fff; --panel:#f5f6f8; --border:#d9dce1; --pass:#1a7f37; --fail:#c62828; --err:#b26a00; }
-  @media (prefers-color-scheme: dark) { :root { --fg:#e8e8ea; --muted:#a0a4ab; --bg:#16171a; --panel:#202227; --border:#3a3d44; --pass:#4cc26a; --fail:#ff6b6b; --err:#f0a840; } }
+  :root { --fg:#1d1d1f; --muted:#5f6368; --bg:#fff; --panel:#f5f6f8; --border:#d9dce1; --pass:#1a7f37; --fail:#c62828; --err:#b26a00; --user:#2f6fdb; --agent:#d97a1f; --tool:#8a8f98; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e8e8ea; --muted:#a0a4ab; --bg:#16171a; --panel:#202227; --border:#3a3d44; --pass:#4cc26a; --fail:#ff6b6b; --err:#f0a840; --user:#6ea0ff; --agent:#f0a050; --tool:#8a8f98; } }
   body { margin:0; padding:1.5rem clamp(1rem, 6vw, 3rem) 3rem; font:15px/1.5 system-ui,sans-serif; color:var(--fg); background:var(--bg); }
   .wrap { max-width:1000px; }
   header { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; align-items:baseline; border-bottom:1px solid var(--border); padding-bottom:.8rem; }
@@ -33,6 +33,10 @@
   ul.checks li { padding:.15rem 0; } ul.checks code { font-size:.88rem; }
   h4 { margin:.9rem 0 .3rem; font-size:.95rem; }
   .ev { font:13px/1.45 ui-monospace,Menlo,monospace; background:var(--panel); border-radius:4px; padding:.35rem .5rem; margin:.25rem 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .ev { border-left:3px solid var(--ev-accent, transparent); background:color-mix(in srgb, var(--ev-accent, transparent) 9%, var(--panel)); }
+  .ev.user { --ev-accent:var(--user); }
+  .ev.assistant { --ev-accent:var(--agent); }
+  .ev.tool-call, .ev.tool-result { --ev-accent:var(--tool); }
   .ev details summary { cursor:pointer; color:var(--muted); }
   .ev .is-error { color:var(--fail); }
   pre.diff { font:13px/1.45 ui-monospace,Menlo,monospace; background:var(--panel); padding:.6rem; border-radius:4px; overflow-x:auto; margin:0; white-space:pre-wrap; }
@@ -143,7 +147,7 @@ function transcriptView(events) {
   const shown = new Set();
   for (const e of events) {
     if (e.type === "message") {
-      box.append(el("div", { class: "ev message" }, `${e.role}: ${e.text}`));
+      box.append(el("div", { class: "ev message " + e.role },`${e.role}: ${e.text}`));
     } else if (e.type === "tool_call") {
       const name = e.mcp ? `${e.mcp.server}.${e.mcp.tool}` : (e.skill ? `${e.tool} (skill ${e.skill})` : e.tool);
       const res = results[e.id];
