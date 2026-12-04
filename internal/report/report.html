@@ -28,7 +28,7 @@
   .run { border:1px solid var(--border); border-radius:6px; margin:.6rem 0; }
   .run > summary { padding:.5rem .7rem; cursor:pointer; display:flex; flex-wrap:wrap; gap:.3rem 1rem; list-style:none; }
   .run > summary::-webkit-details-marker { display:none; }
-  .run > summary::before { content:"▸"; color:var(--muted); transition:transform .15s; }
+  .run > summary::before { content:""; width:.45em; height:.5em; margin:.25em -.6rem 0 0; flex:none; background:var(--muted); clip-path:polygon(0 0, 100% 50%, 0 100%); transition:transform .15s; }
   .run[open] > summary::before { transform:rotate(90deg); }
   .run > summary:hover { background:var(--panel); }
   .st { font-weight:700; } .st.pass { color:var(--pass); } .st.fail { color:var(--fail); } .st.error { color:var(--err); }
