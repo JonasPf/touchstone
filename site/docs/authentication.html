@@ -69,7 +69,8 @@
 <h2>Keep secrets out of your environment</h2>
 <p>The quickest way to pass a key is <code>ANTHROPIC_API_KEY=sk-ant-... touchstone run</code>. Exporting it in your shell profile is easy but risky: every program you start inherits it, and it sits in plain text in dotfiles and history.</p>
 <p>A better habit is a secret manager that sets the variables only for the command it runs. touchstone doesn't care which one. For example, with <a href="https://fnox.jdx.dev">fnox</a>:</p>
-<pre>fnox set ANTHROPIC_API_KEY
+<pre>fnox init                      # once: pick where fnox keeps secrets
+fnox set ANTHROPIC_API_KEY     # paste the key when asked
 fnox set OPENROUTER_API_KEY
 fnox exec -- touchstone run</pre>
 <p>Other ways that put the variables into touchstone's environment work the same:</p>
