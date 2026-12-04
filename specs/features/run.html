@@ -14,10 +14,11 @@
 <p><code>touchstone run</code> runs every case of a suite on every target, several times, and reports which cases pass.</p>
 
 <h2>Command</h2>
-<pre><code>touchstone run [--runs N] [--case ID] [path/to/touchstone.yaml]</code></pre>
+<pre><code>touchstone run [--runs N] [--case ID] [--target AGENT:MODEL] [path/to/touchstone.yaml]</code></pre>
 <p>Path default: <code>./touchstone.yaml</code>. The suite file configures everything else. To check a suite without running it, use <code>touchstone validate</code> (see <a href="suite.html#validation">Validation</a>).</p>
 <p id="runs-flag"><code>--runs N</code> replaces the suite's <code>runs</code> for this eval, e.g. <code>--runs 1</code> to see every case work once before a full eval. <code>min_passes</code> is capped at <code>N</code>. <code>N</code> must be a positive integer. The flag may come before or after the path.</p>
 <p id="case-flag"><code>--case ID</code> runs only the case with that <code>id</code>, on every target. An <code>ID</code> that no case has is an error that names the <code>ID</code> and exits 2 before any container starts. An empty <code>ID</code> is an error too.</p>
+<p id="target-flag"><code>--target AGENT:MODEL</code> runs only that target, on every case. It must be one of the suite's <code>targets</code>, written the same way; any other value is an error that names it and exits 2 before any container starts. An empty value is an error too. Keys and logins are checked only for that target's agent.</p>
 
 <h2>Flow</h2>
 <pre class="mermaid">
@@ -83,6 +84,9 @@ flowchart TD
   <li id="AC-RUN-11"><strong>AC-RUN-11</strong> <code>touchstone run --case two</code> on a suite with cases <code>one</code> and <code>two</code> runs only <code>two</code>, and <code>results.json</code> has no <code>one</code>.</li>
   <li id="AC-RUN-12"><strong>AC-RUN-12</strong> <code>touchstone run --case nope</code> exits 2 with a message naming <code>--case</code> and <code>nope</code>, and no container starts.</li>
   <li id="AC-RUN-13"><strong>AC-RUN-13</strong> <code>touchstone run --case ""</code> exits 2 with a message naming <code>--case</code>, and no container starts.</li>
+  <li id="AC-RUN-14"><strong>AC-RUN-14</strong> <code>touchstone run --target codex:stub-model</code> on a suite with targets <code>claude-code:stub-model</code> and <code>codex:stub-model</code>, with no Claude Code key or login, runs every case only on <code>codex:stub-model</code>, and <code>results.json</code> has no <code>claude-code:stub-model</code>.</li>
+  <li id="AC-RUN-15"><strong>AC-RUN-15</strong> <code>touchstone run --target claude-code:other</code> on a suite that does not list it exits 2 with a message naming <code>--target</code> and <code>claude-code:other</code>, and no container starts.</li>
+  <li id="AC-RUN-16"><strong>AC-RUN-16</strong> <code>touchstone run --target ""</code> exits 2 with a message naming <code>--target</code>, and no container starts.</li>
   <li id="AC-RUN-10"><strong>AC-RUN-10</strong> <code>touchstone run --runs 0</code> exits 2 with a message naming <code>--runs</code>, and no container starts.</li>
 </ul>
 </body>

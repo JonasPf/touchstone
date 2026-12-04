@@ -17,7 +17,7 @@ import (
 const usage = `touchstone tests skills and MCP servers with real coding agents and models.
 
 Usage:
-  touchstone run [--runs N] [--case ID] [path]
+  touchstone run [--runs N] [--case ID] [--target T] [path]
                                     Run every case on every target.
   touchstone validate [path]        Check a suite file without running it.
   touchstone --version              Print the version.
@@ -25,6 +25,7 @@ Usage:
 path defaults to ./touchstone.yaml.
 --runs N replaces the suite's runs, e.g. --runs 1 to see every case work once.
 --case ID runs only the case with that id.
+--target T runs only that target of the suite, e.g. --target claude-code:claude-sonnet-5-5.
 Exit codes: 0 all cases passed, 1 a case failed, 2 setup failed or a run errored.
 `
 
@@ -49,10 +50,11 @@ func run(args []string) int {
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	runs := 0
-	caseID := ""
+	caseID, target := "", ""
 	if args[0] == "run" {
 		fs.IntVar(&runs, "runs", 0, "")
 		fs.StringVar(&caseID, "case", "", "")
+		fs.StringVar(&target, "target", "", "")
 	}
 	path, err := parse(fs, args[1:])
 	if errors.Is(err, flag.ErrHelp) {
@@ -65,12 +67,15 @@ func run(args []string) int {
 	if err == nil && caseID == "" && isSet(fs, "case") {
 		err = errors.New("--case needs a case id")
 	}
+	if err == nil && target == "" && isSet(fs, "target") {
+		err = errors.New("--target needs a target, e.g. claude-code:claude-sonnet-5-5")
+	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "touchstone: %v\n\n%s", err, usage)
 		return 2
 	}
 	home, _ := os.UserHomeDir()
-	o := eval.Options{SuitePath: path, Runs: runs, Case: caseID, Stdout: os.Stdout, Stderr: os.Stderr, LookupEnv: os.LookupEnv, Home: home}
+	o := eval.Options{SuitePath: path, Runs: runs, Case: caseID, Target: target, Stdout: os.Stdout, Stderr: os.Stderr, LookupEnv: os.LookupEnv, Home: home}
 	if args[0] == "validate" {
 		return eval.Validate(o)
 	}

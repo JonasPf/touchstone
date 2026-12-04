@@ -508,3 +508,60 @@ func TestCaseFlagEmpty(t *testing.T) {
 	}
 	noContainers(t)
 }
+
+// AC-RUN-14: --target codex:stub-model runs every case only on that target, and needs no
+// key or login for the suite's other targets.
+func TestTargetFlag(t *testing.T) {
+	dir := newSuite(t, header+`targets: [`+claudeT+`, `+codexT+`]
+runs: 1
+cases:
+  - id: one
+    prompt: say hi
+    checks:
+      - skill_not_loaded: csv-tools
+  - id: two
+    prompt: say hi
+    checks:
+      - skill_not_loaded: csv-tools
+`)
+	e := env(t, "")
+	delete(e, "ANTHROPIC_API_KEY")
+	r := touchstone(t, dir, e, "run", "--target", codexT)
+	wantCode(t, r, 0)
+	res := readResults(t, dir)
+	if len(res.Cases) != 2 {
+		t.Errorf("cases = %d, want 2", len(res.Cases))
+	}
+	for _, c := range res.Cases {
+		if len(c.Targets) != 1 || c.Targets[0].Target != codexT {
+			t.Errorf("case %s ran on %+v, want only %s", c.ID, c.Targets, codexT)
+		}
+	}
+	noContainers(t)
+}
+
+// AC-RUN-15: a --target the suite does not list exits 2 naming the flag and the value, and
+// no container starts.
+func TestTargetFlagUnknown(t *testing.T) {
+	dir := newSuite(t, header+oneCase)
+	r := touchstone(t, dir, env(t, ""), "run", "--target", "claude-code:other")
+	wantCode(t, r, 2)
+	contains(t, r.stderr, "--target", "stderr")
+	contains(t, r.stderr, "claude-code:other", "stderr")
+	if _, err := os.Stat(filepath.Join(dir, ".touchstone")); err == nil {
+		t.Error("results folder written")
+	}
+	noContainers(t)
+}
+
+// AC-RUN-16: an empty --target exits 2 naming the flag, and no container starts.
+func TestTargetFlagEmpty(t *testing.T) {
+	dir := newSuite(t, header+oneCase)
+	r := touchstone(t, dir, env(t, ""), "run", "--target", "")
+	wantCode(t, r, 2)
+	contains(t, r.stderr, "--target", "stderr")
+	if _, err := os.Stat(filepath.Join(dir, ".touchstone")); err == nil {
+		t.Error("results folder written")
+	}
+	noContainers(t)
+}

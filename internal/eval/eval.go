@@ -30,6 +30,7 @@ type Options struct {
 	SuitePath string
 	Runs      int    // replaces the suite's runs when positive
 	Case      string // runs only the case with this id when set
+	Target    string // runs only the target with this agent:model when set
 	Stdout    io.Writer
 	Stderr    io.Writer
 	LookupEnv func(string) (string, bool) // host env
@@ -75,6 +76,14 @@ func Run(ctx context.Context, o Options) int {
 			return 2
 		}
 		s.Cases = s.Cases[i : i+1]
+	}
+	if o.Target != "" {
+		i := slices.IndexFunc(s.Targets, func(t suite.Target) bool { return t.String() == o.Target })
+		if i < 0 {
+			fmt.Fprintf(o.Stderr, "touchstone: --target %q matches no target in %s\n", o.Target, o.SuitePath)
+			return 2
+		}
+		s.Targets = s.Targets[i : i+1]
 	}
 	logins := map[string][]byte{}
 	for _, a := range agentsOf(s) {
