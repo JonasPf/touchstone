@@ -9,7 +9,7 @@
 </head>
 <body>
 <h1>Website</h1>
-<p>A static website on GitHub Pages holds a landing page, four guides, and this spec as the reference (see <a href="../adr/0008-website-plain-html.html">ADR 0008</a>).</p>
+<p>A static website on GitHub Pages holds a landing page, six guides, and this spec as the reference (see <a href="../adr/0008-website-plain-html.html">ADR 0008</a>).</p>
 
 <h2>Pages</h2>
 <p>URL: <code>https://&lt;owner&gt;.github.io/touchstone/</code></p>
@@ -17,51 +17,87 @@
   <tr><th>Path</th><th>Page</th></tr>
   <tr><td><code>/</code></td><td>Landing page. Mock: <a href="../ui/landing.html">ui/landing.html</a>.</td></tr>
   <tr><td><code>/docs/getting-started.html</code></td><td>Getting started</td></tr>
+  <tr><td><code>/docs/authentication.html</code></td><td>Authentication</td></tr>
   <tr><td><code>/docs/writing-cases.html</code></td><td>Writing cases</td></tr>
+  <tr><td><code>/docs/mcp-servers.html</code></td><td>Testing MCP servers</td></tr>
   <tr><td><code>/docs/ci.html</code></td><td>Running in CI</td></tr>
   <tr><td><code>/docs/skill.html</code></td><td>The touchstone skill</td></tr>
   <tr><td><code>/spec/</code></td><td>This spec, copied as is.</td></tr>
 </table>
 <ul>
   <li>Every page except the spec shares one header with links to the landing page, Getting started, the spec, and the GitHub repo.</li>
-  <li>Each guide links to the other three.</li>
+  <li>Every guide shows a guide bar that links to all six guides.</li>
 </ul>
 
 <h2>Landing page</h2>
+<p>Mock: <a href="../ui/landing.html">ui/landing.html</a>. Sections, top to bottom:</p>
 <ul>
-  <li>Pitch: what touchstone tests, in one sentence.</li>
-  <li><a href="#install-lines">Install lines</a>.</li>
-  <li>Example: a short <code>touchstone.yaml</code> and the terminal table it prints.</li>
+  <li>Hero: a headline about rubbing gold on a touchstone; what touchstone tests, in one sentence; a sample <code>touchstone run</code> drawn as streaks on a stone; and links to Getting started and the install lines.</li>
+  <li><span id="why">Why test them</span>: four benefits. Skills and MCP servers that are robust; compatibility with agents and models; testing new models when they ship; business continuity with less vendor lock-in, because a failing test tells you before a user does when a model or agent changes.</li>
+  <li>How it works: write a suite, run it, read the result.</li>
+  <li>Example: a short <code>touchstone.yaml</code>, and prose on when to use <code>mcp_called</code>, <code>command</code>, and <code>rubric</code>.</li>
   <li>Three points: real agents and models; a fresh container per run; one command with a clear exit code for CI.</li>
-  <li>Links: Getting started, the spec, GitHub, Releases.</li>
-  <li>Footer: MIT license.</li>
+  <li><a href="#install-lines">Install lines</a>, as tabs: one tab per OS and architecture, the visitor's OS first when the browser reveals it. Without JavaScript all four lines show.</li>
+  <li>Closing links: Getting started, the spec, Releases.</li>
+  <li>Footer: MIT license, GitHub, the spec, Releases.</li>
+</ul>
+<p>Look: an assay office. A touchstone is the black stone assayers streak gold across to test it.</p>
+<ul>
+  <li>The header, the landing page's hero, and the guide bar sit on a band of black stone in both modes. Below it the ground is parchment in light mode and stone in dark mode. The open guide's tab joins the page below.</li>
+  <li>One gold accent. Didot-style serif headings and a book serif for text, from fonts the OS already has.</li>
+  <li>The sample run shows each result as a streak on the stone, gold for a pass and red for a fail, with the count beside it. Code blocks are dark in both modes; in terminal output green and red mean pass and fail.</li>
+  <li>The four benefits carry hallmarks numbered I to IV; the steps of How it works and the guides in the guide bar are numbered in Roman numerals.</li>
+  <li>Motion, switched off under <code>prefers-reduced-motion</code>: the streaks rub across the stone one by one and a "1 of 6 failed" stamp slides in after them, sections slide up as they scroll into view, and the install tabs slide their highlight.</li>
 </ul>
 
 <h2 id="guides">Guides</h2>
 <p>Each guide teaches one task. It links to the spec for reference facts and restates no spec table or rule.</p>
 
 <h3>Getting started</h3>
+<p>Walks one path: a skill, from nothing to a first result.</p>
 <ul>
-  <li><a href="#install-lines">Install lines</a> and <code>touchstone --version</code>.</li>
-  <li>Passing keys through the env (<a href="../adr/0007-keys-from-host-env.html">ADR 0007</a>); which keys each agent needs links to <a href="agents.html#auth">Auth</a>.</li>
-  <li>A first suite with one trigger pair.</li>
+  <li>Prerequisites: Docker running, a way to authenticate to a model, and a skill to test.</li>
+  <li><a href="#install-lines">Install lines</a>, as tabs, and <code>touchstone --version</code>.</li>
+  <li>Passing keys: the variables the first suite's target reads, an API key or a subscription token from <code>claude setup-token</code>. Then why a key doesn't belong in the shell, and fnox as one secret manager that supplies it, starting from <code>fnox init</code>; the runs in the next step go through <code>fnox exec --</code>. Then that <code>rubric</code> checks also need <code>OPENROUTER_API_KEY</code> whatever the target, because a separate judge model grades them. It ends with a pointer, set apart from the text, to the Authentication guide for other agents and other secret managers (<a href="../adr/0007-keys-from-host-env.html">ADR 0007</a>).</li>
+  <li>A first suite with one trigger pair, and a pointer to the <a href="eval-skill.html">touchstone skill</a>, which writes suites, with a link to its guide.</li>
   <li><code>touchstone validate</code>, then <code>touchstone run --runs 1</code>, then <code>touchstone run</code>.</li>
   <li>Reading the terminal table and <code>report.html</code>.</li>
   <li>Adding <code>.touchstone/</code> to <code>.gitignore</code>.</li>
 </ul>
 
-<h3>Writing cases</h3>
+<h3>Authentication</h3>
 <ul>
-  <li>Trigger pairs: one case that should load the skill or call the MCP tool, one that should not.</li>
-  <li><code>command</code> checks for files the agent leaves; <code>rubric</code> only for what a command can't see.</li>
-  <li>Wording a rubric as one statement that is true or false.</li>
-  <li>Fixture folders as starting workspaces.</li>
-  <li><code>runs</code> and <code>min_passes</code>, and <code>--runs 1</code> while iterating.</li>
+  <li>What each agent needs, by task: an API key in the environment, or a subscription login.</li>
+  <li>Subscription logins: Claude Code (<code>claude setup-token</code> on macOS), Codex, and OpenCode logins, and that a subscription's usage limits apply to every run. The full table stays in <a href="agents.html#auth">Auth</a>.</li>
+  <li>The judge key for <code>rubric</code> checks and replies, which is always <code>OPENROUTER_API_KEY</code>.</li>
+  <li>Keeping secrets out of the shell environment: why, and fnox, <code>op run</code>, and direnv as examples. touchstone doesn't care how the variables get there.</li>
+</ul>
+
+<h3>Writing cases</h3>
+<p>Organized by what you want to check. Each section is one use case with a short example.</p>
+<ul>
+  <li>Did the skill load, and stay out of unrelated tasks (a trigger pair).</li>
+  <li>Did the agent create a file; is a file valid JSON or has the right content.</li>
+  <li>Is the answer right (<code>rubric</code>, worded as one true-or-false statement).</li>
+  <li>Skills that ask questions (<code>replies</code>).</li>
+  <li>Fixtures, <code>runs</code> and <code>min_passes</code>, and <code>--runs 1</code> while iterating.</li>
+  <li>Prefers a <code>command</code> over a <code>rubric</code> whenever a command can decide.</li>
+</ul>
+
+<h3>Testing MCP servers</h3>
+<p>For readers who test a server rather than a skill; it covers only what differs.</p>
+<ul>
+  <li>The <code>mcp</code> section: a <code>command</code> server runs in the container, a <code>url</code> server is remote; <code>env</code>, <code>headers</code>, and <code>${NAME}</code>.</li>
+  <li>What the container needs to start a server: <code>npx</code> and <code>uvx</code> work, anything else goes in a suite <code>dockerfile</code>.</li>
+  <li><code>mcp_called</code> for a server or one tool, and <code>mcp_not_called</code>; the trigger pair for a tool description that is too broad or too vague.</li>
+  <li>Checking what a tool did: the workspace for file effects, a <code>rubric</code> for what the agent reports.</li>
+  <li>Why a case can fail for the agent, not the server: a slow start, a missing secret.</li>
 </ul>
 
 <h3>Running in CI</h3>
 <ul>
   <li>A GitHub Actions workflow: install touchstone, model keys from repo secrets, <code>touchstone run</code>, upload <code>.touchstone/results/</code> as an artifact even when the eval fails.</li>
+  <li>The install step <strong>verifies the archive against <code>checksums.txt</code> before it extracts it</strong>, from a pinned version, and never pipes a download into <code>tar</code>. The guide says what the check does and does not protect against.</li>
   <li>What each <a href="run.html#exit-codes">exit code</a> means for the job.</li>
   <li>Each eval costs model money; when to run it.</li>
 </ul>
@@ -78,7 +114,7 @@
   <li>One copy-paste line per <code>&lt;os&gt;_&lt;arch&gt;</code> from <a href="release.html#assets">Assets</a>.</li>
   <li>Each line downloads the archive from <code>releases/latest/download/</code> with <code>curl</code>, extracts <code>touchstone</code>, and puts it on the <code>PATH</code>.</li>
   <li><code>curl</code> sets no quarantine flag, so macOS runs the unsigned binary.</li>
-  <li>Shown on the landing page and in Getting started.</li>
+  <li>Shown on the landing page and in Getting started, as tabs. The Running in CI guide installs with a verified, pinned download instead.</li>
 </ul>
 
 <h2>Build and deploy</h2>
@@ -95,12 +131,16 @@
 <h2>Acceptance criteria</h2>
 <p>E2E tests check these on the output of <code>mise run site:build</code>.</p>
 <ul class="ac">
-  <li id="AC-SITE-1"><strong>AC-SITE-1</strong> The built site has the landing page at <code>/</code>, the four guides at their paths, and the spec's index at <code>/spec/</code>.</li>
+  <li id="AC-SITE-1"><strong>AC-SITE-1</strong> The built site has the landing page at <code>/</code>, the six guides at their paths, and the spec's index at <code>/spec/</code>.</li>
   <li id="AC-SITE-2"><strong>AC-SITE-2</strong> Every link from one site page to another resolves.</li>
   <li id="AC-SITE-3"><strong>AC-SITE-3</strong> Every install line on the site names an archive that the snapshot build of <a href="release.html#AC-RELEASE-1">AC-RELEASE-1</a> produces.</li>
   <li id="AC-SITE-4"><strong>AC-SITE-4</strong> Every <code>touchstone.yaml</code> example on the site passes <code>touchstone validate</code> once the folders it names exist.</li>
   <li id="AC-SITE-5"><strong>AC-SITE-5</strong> Opening any site page requests nothing from other hosts.</li>
   <li id="AC-SITE-6"><strong>AC-SITE-6</strong> At 375 px wide, neither the landing page nor any guide scrolls sideways.</li>
+  <li id="AC-SITE-7"><strong>AC-SITE-7</strong> The landing page has a section that names the four benefits of <a href="#why">Why test them</a>.</li>
+  <li id="AC-SITE-8"><strong>AC-SITE-8</strong> On the landing page and in Getting started, exactly one install line shows at a time with JavaScript, and choosing another tab shows that tab's line. With JavaScript off, all four lines show.</li>
+  <li id="AC-SITE-9"><strong>AC-SITE-9</strong> Getting started has a Prerequisites section before its install step, and links to the Authentication guide and to the touchstone skill guide.</li>
+  <li id="AC-SITE-10"><strong>AC-SITE-10</strong> The Running in CI guide's install step downloads the archive and <code>checksums.txt</code> of one release, verifies the archive with <code>sha256sum --check</code> before extracting it, and never pipes a download into <code>tar</code>.</li>
 </ul>
 </body>
 </html>

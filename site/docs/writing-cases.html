@@ -9,7 +9,7 @@
 <body>
 <div class="wrap">
 <header class="site">
-  <a class="home" href="../index.html">touchstone</a>
+  <a class="home" href="../index.html"><span class="logo"></span>touchstone</a>
   <nav>
     <a href="getting-started.html">Getting started</a>
     <a href="../spec/index.html">Spec</a>
@@ -18,47 +18,43 @@
 </header>
 <nav class="guides" aria-label="Guides">
   <a href="getting-started.html">Getting started</a>
+  <a href="authentication.html">Authentication</a>
   <a href="writing-cases.html" aria-current="page">Writing cases</a>
+  <a href="mcp-servers.html">Testing MCP servers</a>
   <a href="ci.html">Running in CI</a>
   <a href="skill.html">The touchstone skill</a>
 </nav>
 
 <main class="guide">
 <h1>Writing cases</h1>
-<p class="lead">A good suite answers two questions: does the agent use your skill or server when it should, and does it then do the task right?</p>
+<p class="lead">What to check, by use case. Pick the sections that match what your skill or server does.</p>
+<p>Prefer a <code>command</code> check whenever a command can decide: it is free, fast, and never unsure. Use a <code>rubric</code> only for what a command can't see.</p>
 
-<h2>Trigger pairs</h2>
-<p>For each skill and each MCP server, write two cases:</p>
-<ul>
-  <li>One whose prompt should make the agent use it: <code>skill_loaded</code> or <code>mcp_called</code>.</li>
-  <li>One with a nearby but unrelated task, where it should stay unused: <code>skill_not_loaded</code> or <code>mcp_not_called</code>.</li>
-</ul>
-<p>The second case catches a skill description or tool description that is too broad.</p>
-<pre class="suite">mcp:
-  - name: weather
-    command: [npx, -y, weather-mcp]
+<h2>Was my skill used?</h2>
+<p>For each skill, write a <b>trigger pair</b>: one case whose prompt should load it, and one with a nearby but unrelated task, where it should stay unused. The second case catches a skill description that is too broad.</p>
+<pre class="suite">skills: [./csv-tools]
 targets:
   - claude-code:claude-sonnet-5-5
 cases:
-  - id: uses-weather
-    prompt: What's the weather in Oslo?
+  - id: uses-csv-tools
+    prompt: Convert data.csv to data.json.
+    workspace: fixtures/csv
     checks:
-      - mcp_called: weather.forecast
-  - id: ignores-weather
-    prompt: Write a haiku about rain into haiku.txt.
+      - skill_loaded: csv-tools
+  - id: ignores-csv-tools
+    prompt: Rename foo.py to bar.py.
+    workspace: fixtures/python
     checks:
-      - mcp_not_called: weather
-      - command: test -s haiku.txt</pre>
-<p><code>mcp_called: weather</code> passes on a call to any tool of the server; <code>weather.forecast</code> needs that one tool.</p>
+      - skill_not_loaded: csv-tools</pre>
+<p>For an MCP server, use <code>mcp_called</code> and <code>mcp_not_called</code> (see <a href="mcp-servers.html">Testing MCP servers</a>).</p>
 
-<h2>Regression checks</h2>
-<p>Trigger checks only say the agent reached for your skill. Add checks that the result is right:</p>
-<ul>
-  <li><b>Files:</b> use a <code>command</code> check. It runs in the workspace after the agent stops, and passes on exit 0.</li>
-  <li><b>The answer:</b> a <code>command</code> check sees only the workspace, not what the agent said. Use a <code>rubric</code> for the answer.</li>
-  <li><b>Tool use:</b> use <code>skill_loaded</code> or <code>mcp_called</code>, not a rubric.</li>
-</ul>
-<p>Prefer a <code>command</code> whenever a command can decide: it is free, fast, and never unsure. Use a rubric only for what a command can't see, such as the wording of an answer.</p>
+<h2>Was a file created?</h2>
+<p>A <code>command</code> check runs in the workspace after the agent stops, and passes on exit code 0. The agent's own words don't matter.</p>
+<pre>    checks:
+      - command: test -s report.md       # exists and is not empty</pre>
+
+<h2>Is the file valid, with the right content?</h2>
+<p>Any command that exits non-zero on a bad file works. The agent image has Python, so a one-liner can parse and check JSON:</p>
 <pre class="suite">skills: [./csv-tools]
 targets:
   - claude-code:claude-sonnet-5-5
@@ -67,32 +63,41 @@ cases:
     prompt: Convert data.csv to data.json, one object per row.
     workspace: fixtures/csv
     checks:
-      - skill_loaded: csv-tools
       - command: python3 -c "import json; d=json.load(open('data.json')); assert len(d)==3 and d[0]['name']=='Ada'"
+      - command: grep -q Ada data.csv</pre>
+<ul>
+  <li>Check that it parses, then check one or two values that prove the content is right.</li>
+  <li><code>grep -q</code> checks for text, <code>test -s</code> for a non-empty file, <code>test ! -e</code> that a file was <em>not</em> created.</li>
+</ul>
+
+<h2>Does the existing code still work?</h2>
+<p>When the agent edits your project, run your own tests as a check. Put the script in the fixture, and check that it passes:</p>
+<pre>    workspace: fixtures/app
+    checks:
+      - command: sh run-tests.sh</pre>
+<p>A command gets 60 seconds; longer counts as a fail.</p>
+
+<h2>Is the answer right?</h2>
+<p>A <code>command</code> sees only the workspace, not what the agent said. For the answer, use a <code>rubric</code>. A judge model reads the prompt, the agent's final message, and the workspace diff, and decides whether your rubric holds.</p>
+<pre class="suite">skills: [./csv-tools]
+targets:
+  - claude-code:claude-sonnet-5-5
+cases:
   - id: explains-format
     prompt: In one paragraph, explain how you would convert data.csv to JSON.
     workspace: fixtures/csv
     checks:
       - rubric: The answer says each CSV row becomes one JSON object.</pre>
-
-<h2>Wording a rubric</h2>
-<p>A judge model reads the prompt, the agent's final message, and the workspace diff, and decides whether your rubric holds. Write it as one statement that is true or false.</p>
+<p>Write the rubric as one statement that is true or false:</p>
 <ul>
   <li>Not "Is the answer good?", but "The answer names the city and gives a temperature."</li>
   <li>One fact per rubric. Two facts in one rubric fail together and hide which one broke.</li>
   <li>Say exactly what passes: "gives the temperature in °C", not "gives the temperature".</li>
 </ul>
-<p>The report shows <code>p_pass</code>, the judge's probability that the rubric holds; a run passes it at 0.5 or more. How the judge works: <a href="../spec/features/checks.html#judge">Judge</a>.</p>
+<p>A rubric needs <code>OPENROUTER_API_KEY</code>. The report shows <code>p_pass</code>, the judge's probability that the rubric holds; a run passes at 0.5 or more. How the judge works: <a href="../spec/features/checks.html#judge">Judge</a>.</p>
 
-<h2>Fixtures</h2>
-<ul>
-  <li><code>workspace</code> names a folder next to <code>touchstone.yaml</code>. The agent starts in a fresh copy of it; without <code>workspace</code>, in an empty folder.</li>
-  <li>Keep fixtures small: only the files the task needs.</li>
-  <li>The workspace diff in the report shows every change the agent made to the fixture.</li>
-</ul>
-
-<h2>Skills that ask questions</h2>
-<p>A run has no user: the prompt is the only thing the agent hears. If your skill asks the user something, the run would end at the question. Give the case <code>replies</code> to answer it:</p>
+<h2>My skill asks questions</h2>
+<p>A run has no user: the prompt is the only thing the agent hears. If your skill asks something, the run would end at the question. Give the case <code>replies</code> to answer it:</p>
 <pre>  - id: greet-in-german
     prompt: Write me a greeting file.
     replies:
@@ -103,13 +108,18 @@ cases:
     checks:
       - command: test -s greeting.txt</pre>
 <ul>
-  <li>For each question the agent asks, a small decision model picks the reply whose <code>question</code> describes it best. It goes by meaning, not wording, so the agent may phrase the question differently each run. This needs <code>OPENROUTER_API_KEY</code>, like a <code>rubric</code>.</li>
-  <li>Write <code>question</code> as a short description of the kind of question, not a quote, and keep the descriptions distinct.</li>
-  <li><code>answer</code> is your text, sent as is. For a multiple-choice question (Claude Code's ask tool), the model maps it to an option; a question no reply fits gets the option marked "(Recommended)", or else the first.</li>
-  <li>A reply with <code>stop: true</code> ends the run and runs the checks. Every case with <code>replies</code> needs one, so a closing "Want anything else?" is not answered by accident.</li>
-  <li>A reply may answer several questions. A run sends at most 20 replies.</li>
-  <li>OpenCode answers only questions asked in plain text at the end of a turn.</li>
+  <li>A small decision model picks the reply whose <code>question</code> best describes what the agent asked. It goes by meaning, not wording. This needs <code>OPENROUTER_API_KEY</code>.</li>
+  <li>Describe the kind of question, not a quote, and keep the descriptions distinct.</li>
+  <li>A reply with <code>stop: true</code> ends the run and runs the checks. Every case with <code>replies</code> needs one.</li>
+  <li>OpenCode and Codex answer only questions asked in plain text at the end of a turn.</li>
   <li>To test only that the skill asks, leave out <code>replies</code> and check the question with a <code>rubric</code>.</li>
+</ul>
+
+<h2>Starting files</h2>
+<ul>
+  <li><code>workspace</code> names a folder next to <code>touchstone.yaml</code>. The agent starts in a fresh copy of it; without <code>workspace</code>, in an empty folder.</li>
+  <li>Keep fixtures small: only the files the task needs.</li>
+  <li>The workspace diff in the report shows every change the agent made.</li>
 </ul>
 
 <h2>Runs and passes</h2>

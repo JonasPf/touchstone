@@ -9,7 +9,7 @@
 <body>
 <div class="wrap">
 <header class="site">
-  <a class="home" href="../index.html">touchstone</a>
+  <a class="home" href="../index.html"><span class="logo"></span>touchstone</a>
   <nav>
     <a href="getting-started.html" aria-current="page">Getting started</a>
     <a href="../spec/index.html">Spec</a>
@@ -18,35 +18,53 @@
 </header>
 <nav class="guides" aria-label="Guides">
   <a href="getting-started.html" aria-current="page">Getting started</a>
+  <a href="authentication.html">Authentication</a>
   <a href="writing-cases.html">Writing cases</a>
+  <a href="mcp-servers.html">Testing MCP servers</a>
   <a href="ci.html">Running in CI</a>
   <a href="skill.html">The touchstone skill</a>
 </nav>
 
 <main class="guide">
 <h1>Getting started</h1>
-<p class="lead">Install touchstone, write a first suite for your skill, and run it once.</p>
+<p class="lead">Install touchstone, write a first suite for your skill, and run it once. Testing an MCP server instead? Do steps 1 to 3 here, then read <a href="mcp-servers.html">Testing MCP servers</a>.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+  <li><b>Docker</b>, running. touchstone runs every agent in its own container, so <code>docker info</code> must work.</li>
+  <li><b>A way to reach a model:</b> an API key, or a login to a subscription. Step 2 shows both.</li>
+  <li><b>A skill to test:</b> a folder with a <code>SKILL.md</code>. The examples use <code>./csv-tools</code>.</li>
+</ul>
 
 <h2>1. Install</h2>
-<p>touchstone needs Docker. Pick the line for your machine:</p>
-<p>macOS, Apple silicon:</p>
-<pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_arm64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre>
-<p>macOS, Intel:</p>
-<pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_amd64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre>
-<p>Linux, x86-64:</p>
-<pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_amd64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre>
-<p>Linux, arm64:</p>
-<pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_arm64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre>
-<p>Check it: <code>touchstone --version</code> prints e.g. <code>touchstone 1.2.0</code>.</p>
+<p>Pick your machine:</p>
+<div class="install">
+  <div class="tabs" role="tablist" aria-label="Operating system" hidden>
+    <span class="thumb"></span>
+    <button role="tab" aria-selected="true">macOS, Apple silicon</button>
+    <button role="tab" aria-selected="false">macOS, Intel</button>
+    <button role="tab" aria-selected="false">Linux, x86-64</button>
+    <button role="tab" aria-selected="false">Linux, arm64</button>
+  </div>
+  <div class="panel term"><p class="os">macOS, Apple silicon</p><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_arm64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+  <div class="panel term"><p class="os">macOS, Intel</p><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_amd64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+  <div class="panel term"><p class="os">Linux, x86-64</p><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_amd64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+  <div class="panel term"><p class="os">Linux, arm64</p><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_arm64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+</div>
+<p>Check it: <code>touchstone --version</code> prints e.g. <code>touchstone 1.2.0</code>. Each release also lists a <code>checksums.txt</code>; <a href="ci.html#install">Running in CI</a> shows how to verify a download with it.</p>
 
-<h2>2. Pass your keys</h2>
-<p>touchstone reads keys only from its own environment. It loads no <code>.env</code> file, so your app's <code>.env</code> stays your app's.</p>
+<h2>2. Give touchstone a key</h2>
+<p>The suite in step 3 runs Claude Code. touchstone needs one of these in its environment:</p>
 <ul>
-  <li>Set the key your target's agent needs: <code>ANTHROPIC_API_KEY</code> or <code>CLAUDE_CODE_OAUTH_TOKEN</code> for Claude Code, a provider key such as <code>OPENROUTER_API_KEY</code> for OpenCode. Full list: <a href="../spec/features/agents.html#auth">Auth</a>.</li>
-  <li><code>rubric</code> checks also need <code>OPENROUTER_API_KEY</code>.</li>
+  <li><code>ANTHROPIC_API_KEY</code>, if you have an Anthropic API key.</li>
+  <li><code>CLAUDE_CODE_OAUTH_TOKEN</code>, if you have a Claude subscription. Run <code>claude setup-token</code> once to get it.</li>
 </ul>
-<pre>fnox exec -- touchstone run                       # a secret manager (fnox, 1Password's op run, ...)
-export ANTHROPIC_API_KEY=... &amp;&amp; touchstone run     # or plain export, direnv, CI secrets</pre>
+<p>Keep the key out of your shell. A key you type ends up in your shell history, and a key you export reaches every program you start. A secret manager hands it to touchstone only. With <a href="https://fnox.jdx.dev">fnox</a>:</p>
+<pre>fnox init                     # once: pick where fnox keeps secrets
+fnox set ANTHROPIC_API_KEY    # or CLAUDE_CODE_OAUTH_TOKEN; paste it when asked</pre>
+<p>Step 4 starts touchstone with <code>fnox exec --</code>, so touchstone gets the key and your shell doesn't.</p>
+<p>If you add <code>rubric</code> checks later, store <code>OPENROUTER_API_KEY</code> the same way: a separate judge model grades them, whatever agent you test.</p>
+<p><b>Using OpenCode or Codex, or a secret manager other than fnox?</b> <a href="authentication.html">Authentication</a> lists the key or login each agent takes, and how to use 1Password or direnv instead.</p>
 
 <h2>3. Write a first suite</h2>
 <p>Put <code>touchstone.yaml</code> next to your skill. This one tests a skill in <code>./csv-tools</code> with one trigger pair: a task that should load the skill, and one that should not.</p>
@@ -70,11 +88,12 @@ cases:
   <li><code>fixtures/csv</code> holds a small <code>data.csv</code>; <code>fixtures/python</code> holds <code>foo.py</code>. The agent starts in a copy of that folder.</li>
   <li>All fields: <a href="../spec/features/suite.html">Suite file</a>. All checks: <a href="../spec/features/checks.html">Checks</a>.</li>
 </ul>
+<p><b>You don't have to write this by hand.</b> touchstone comes with a skill that reads your skill or MCP server and writes the suite for you. See <a href="skill.html">The touchstone skill</a> to install it. To learn what to check, read <a href="writing-cases.html">Writing cases</a>.</p>
 
 <h2>4. Validate, then run once</h2>
-<pre>touchstone validate        # checks the file; prints ok
-touchstone run --runs 1    # every case once on every target: a cheap first look
-touchstone run             # the full eval: every case 3 times</pre>
+<pre>touchstone validate                     # checks the file; prints ok
+fnox exec -- touchstone run --runs 1    # every case once on every target: a cheap first look
+fnox exec -- touchstone run             # the full eval: every case 3 times</pre>
 <p>Each run costs model money. A full eval runs cases × targets × runs agents.</p>
 
 <h2>5. Read the results</h2>
@@ -91,7 +110,9 @@ ignores-unrelated  <span class="ok">2/3 pass</span>
 
 <h2>Next</h2>
 <ul>
-  <li><a href="writing-cases.html">Writing cases</a> — what makes a case useful.</li>
+  <li><a href="authentication.html">Authentication</a> — keys, subscription logins, and keeping secrets safe.</li>
+  <li><a href="writing-cases.html">Writing cases</a> — what to check, by use case.</li>
+  <li><a href="mcp-servers.html">Testing MCP servers</a> — what differs from skills.</li>
   <li><a href="ci.html">Running in CI</a> — gate pull requests on your evals.</li>
   <li><a href="skill.html">The touchstone skill</a> — let your agent write the suite.</li>
 </ul>
@@ -104,5 +125,6 @@ ignores-unrelated  <span class="ok">2/3 pass</span>
   <a href="https://github.com/&lt;owner&gt;/touchstone/releases">Releases</a>
 </footer>
 </div>
+<script src="../tabs.js"></script>
 </body>
 </html>

@@ -32,7 +32,7 @@ test("AC-SITE-5: opening any site page requests nothing from other hosts", async
 
 // AC-SITE-6
 test("AC-SITE-6: at 375 px wide, neither the landing page nor any guide scrolls sideways", async ({ page }) => {
-  expect(NARROW.length).toBe(5);
+  expect(NARROW.length).toBe(7);
   await page.setViewportSize({ width: 375, height: 800 });
   for (const p of NARROW) {
     await page.goto(SITE + p, { waitUntil: "networkidle" });
@@ -43,3 +43,40 @@ test("AC-SITE-6: at 375 px wide, neither the landing page nor any guide scrolls 
     expect(scroll, `${p} is ${scroll}px wide in a ${client}px viewport`).toBeLessThanOrEqual(client);
   }
 });
+
+// AC-SITE-7
+test("AC-SITE-7: the landing page names the four benefits", async ({ page }) => {
+  await page.goto(SITE + "index.html");
+  const why = page.locator("section#why");
+  for (const h of [
+    "Robust skills and MCP servers",
+    "Ensure compatibility with agents and models",
+    "Test new models on day one",
+    "Business continuity, less lock-in",
+  ]) {
+    await expect(why.getByRole("heading", { name: h })).toHaveCount(1);
+  }
+});
+
+// AC-SITE-8
+for (const where of ["index.html", "docs/getting-started.html"]) {
+test(`AC-SITE-8: the install tabs on ${where} show one line at a time, and all four without JavaScript`, async ({ page, browser }) => {
+  await page.goto(SITE + where);
+  const lines = page.locator(".install .panel pre");
+  await expect(lines).toHaveCount(4);
+  const visible = () => lines.evaluateAll((els) => els.filter((e) => e.offsetParent !== null).map((e) => e.textContent));
+  expect(await visible()).toHaveLength(1);
+  const tabs = page.locator(".install [role=tab]");
+  await expect(tabs).toHaveCount(4);
+  await tabs.nth(3).click();
+  const shown = await visible();
+  expect(shown).toHaveLength(1);
+  expect(shown[0]).toContain("touchstone_linux_arm64.tar.gz");
+  const plain = await browser.newContext({ javaScriptEnabled: false, offline: false });
+  const p2 = await plain.newPage();
+  await p2.goto(SITE + where);
+  const n = await p2.locator(".install .panel pre").evaluateAll((els) => els.filter((e) => e.offsetParent !== null).length);
+  expect(n).toBe(4);
+  await plain.close();
+});
+}

@@ -9,7 +9,7 @@
 <body>
 <div class="wrap">
 <header class="site">
-  <a class="home" href="../index.html">touchstone</a>
+  <a class="home" href="../index.html"><span class="logo"></span>touchstone</a>
   <nav>
     <a href="getting-started.html">Getting started</a>
     <a href="../spec/index.html">Spec</a>
@@ -18,7 +18,9 @@
 </header>
 <nav class="guides" aria-label="Guides">
   <a href="getting-started.html">Getting started</a>
+  <a href="authentication.html">Authentication</a>
   <a href="writing-cases.html">Writing cases</a>
+  <a href="mcp-servers.html">Testing MCP servers</a>
   <a href="ci.html" aria-current="page">Running in CI</a>
   <a href="skill.html">The touchstone skill</a>
 </nav>
@@ -39,7 +41,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install touchstone
-        run: curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_amd64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone
+        env:
+          VERSION: v1.2.0
+        run: |
+          base=https://github.com/&lt;owner&gt;/touchstone/releases/download/$VERSION
+          curl -fsSLO "$base/touchstone_linux_amd64.tar.gz"
+          curl -fsSLO "$base/checksums.txt"
+          grep ' touchstone_linux_amd64.tar.gz$' checksums.txt | sha256sum --check --strict
+          sudo tar -xzf touchstone_linux_amd64.tar.gz -C /usr/local/bin touchstone
       - name: Run evals
         run: touchstone run
         env:
@@ -55,8 +64,20 @@ jobs:
 <ul>
   <li>GitHub's Linux runners have Docker, which touchstone needs.</li>
   <li><code>if: always()</code> keeps the results when the eval fails, which is when you need them. <code>include-hidden-files</code> is needed because <code>.touchstone</code> starts with a dot.</li>
-  <li>To pin a touchstone version, replace <code>latest/download</code> with <code>download/v1.2.0</code>.</li>
-  <li>Set only the keys your targets need (see <a href="../spec/features/agents.html#auth">Auth</a>). touchstone passes no other env var into the agent's container.</li>
+  <li>Set only the keys your targets need (see <a href="authentication.html">Authentication</a>). touchstone passes no other env var into the agent's container. In CI, use an API key, not a subscription login.</li>
+</ul>
+
+<h2 id="install">Verify the download</h2>
+<p><b>Always verify the archive before you run it.</b> This job runs a binary with your model keys in its environment, so a tampered or corrupted download must stop the job. The install step above:</p>
+<ol>
+  <li>Downloads the archive and <code>checksums.txt</code> from one release, with the version pinned, so both files belong together.</li>
+  <li>Checks the archive's SHA-256 against <code>checksums.txt</code> with <code>sha256sum --check --strict</code>. A mismatch, or a missing entry, fails the step.</li>
+  <li>Extracts the archive only after the check passed.</li>
+</ol>
+<ul>
+  <li>Never pipe <code>curl</code> into <code>tar</code> or <code>sh</code> in CI. That runs whatever arrived, unchecked. The one-line install on the landing page is for your own machine.</li>
+  <li>Pin <code>VERSION</code> to a release you have looked at, and bump it on purpose. <code>latest</code> would change under you.</li>
+  <li>The checksum file comes from the same place as the archive, so the check catches a broken or altered download, not a compromised release. For that, copy the SHA-256 of the release you reviewed into your workflow and compare against it instead.</li>
 </ul>
 
 <h2>Exit codes</h2>

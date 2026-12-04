@@ -24,7 +24,7 @@ import (
 const siteDir = "../bin/site"
 
 // guides are the guide pages, relative to the site root.
-var guides = []string{"docs/getting-started.html", "docs/writing-cases.html", "docs/ci.html", "docs/skill.html"}
+var guides = []string{"docs/getting-started.html", "docs/authentication.html", "docs/writing-cases.html", "docs/mcp-servers.html", "docs/ci.html", "docs/skill.html"}
 
 // sitePages returns every HTML page of the built site, as slash paths relative to its root.
 func sitePages(t *testing.T) map[string]string {
@@ -43,7 +43,7 @@ func sitePages(t *testing.T) map[string]string {
 	return pages
 }
 
-// AC-SITE-1: the landing page, the four guides, and the spec's index are at their paths.
+// AC-SITE-1: the landing page, the six guides, and the spec's index are at their paths.
 func TestSitePages(t *testing.T) {
 	pages := sitePages(t)
 	for _, p := range append([]string{"index.html", "spec/index.html"}, guides...) {
@@ -121,6 +121,46 @@ func TestSiteInstallLines(t *testing.T) {
 				t.Errorf("%s has no install line for %s", p, name)
 			}
 		}
+	}
+}
+
+// AC-SITE-9: Getting started has Prerequisites before the install step, and links to the
+// Authentication guide and the touchstone skill guide.
+func TestSiteGettingStarted(t *testing.T) {
+	body := sitePages(t)["docs/getting-started.html"]
+	pre, inst := strings.Index(body, "<h2>Prerequisites"), strings.Index(body, "<h2>1. Install")
+	if pre < 0 || inst < 0 || pre > inst {
+		t.Errorf("Getting started needs a Prerequisites section before Install (at %d and %d)", pre, inst)
+	}
+	for _, l := range []string{`href="authentication.html`, `href="skill.html`} {
+		if !strings.Contains(body, l) {
+			t.Errorf("Getting started does not link to %s", l)
+		}
+	}
+}
+
+// AC-SITE-10: the CI guide verifies the archive against checksums.txt of the same release
+// before extracting it, and never pipes a download into tar.
+func TestSiteCIVerifiesChecksum(t *testing.T) {
+	snapshot(t)
+	body := html.UnescapeString(sitePages(t)["docs/ci.html"])
+	if _, err := os.Stat(filepath.Join(snapshotDir, "checksums.txt")); err != nil {
+		t.Fatalf("the release build has no checksums.txt: %v", err)
+	}
+	for _, want := range []string{"checksums.txt", "sha256sum --check"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("ci.html does not contain %q", want)
+		}
+	}
+	if regexp.MustCompile(`curl[^\n]*\|[^\n]*tar`).MatchString(body) {
+		t.Error("ci.html pipes a download into tar, which skips the checksum")
+	}
+	if i, j := strings.Index(body, "sha256sum --check"), strings.Index(body, "tar -xzf"); j >= 0 && i > j {
+		t.Error("ci.html extracts the archive before it verifies it")
+	}
+	archive := regexp.MustCompile(`touchstone_linux_amd64\.tar\.gz`)
+	if !archive.MatchString(body) {
+		t.Error("ci.html does not name the linux_amd64 archive")
 	}
 }
 

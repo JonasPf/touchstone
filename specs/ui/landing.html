@@ -4,64 +4,141 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Landing page mock — touchstone spec</title>
+<script>document.documentElement.className = "js";</script>
 <style>
-  :root { --fg:#1d1d1f; --muted:#5f6368; --bg:#fff; --panel:#f5f6f8; --border:#d9dce1; --accent:#2557d6; --pass:#1a7f37; --fail:#c62828; }
-  @media (prefers-color-scheme: dark) { :root { --fg:#e8e8ea; --muted:#a0a4ab; --bg:#16171a; --panel:#202227; --border:#3a3d44; --accent:#7da2ff; --pass:#4cc26a; --fail:#ff6b6b; } }
+  /* Direction: "assay office". A touchstone is the black stone assayers streak gold across
+     to test it. A stone band on top; parchment below in light mode, stone in dark mode. */
+  :root {
+    --fg:#2a2118; --muted:#5a4e3d; --bg:#f3ead3; --panel:#fbf6e9; --border:#dccda9; --rule:#cdbb91;
+    --link:#7a5806; --code-bg:#e8dcbd; --accent:#e2b33c; --on-accent:#16130c;
+    --stone:#16151a; --stone-fg:#ede6d6; --stone-muted:#cfc7b5;
+    --term-bg:#1b1a20; --term-fg:#ede6d6; --term-muted:#a59f92; --term-fail:#e46a52;
+    --display:Didot,"Bodoni 72","Bodoni MT","Iowan Old Style",Georgia,serif;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"URW Palladio L",P052,Georgia,serif;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg:#ede6d6; --muted:#b9b1a0; --bg:#0f0e12; --panel:#1b1a20; --border:#34312b; --rule:#4a4538; --link:#e2b33c; --code-bg:#26242b; --term-bg:#1e1c23; }
+  }
+
   * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--fg); background:var(--bg); }
-  .wrap { max-width:960px; margin:0 auto; padding:0 1rem; }
-  .mocknote { color:var(--muted); font-size:.85rem; padding:.75rem 0 0; margin:0; }
-  a { color:var(--accent); }
-  code, pre { font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
-  pre { background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:.75rem .9rem; overflow-x:auto; margin:0; }
+  body { margin:0; font:18px/1.65 var(--serif); color:var(--fg); background:var(--bg); }
+  .wrap { max-width:1040px; margin:0 auto; padding:0 1rem; }
+  a { color:var(--link); }
+  .mocknote { color:var(--stone-muted); font-size:.85rem; padding:.75rem 0 0; margin:0; }
+  .mocknote a { color:var(--accent); }
+  code, pre { font-family:var(--mono); }
+  code { font-size:.84em; background:var(--code-bg); border-radius:3px; padding:.1em .35em; }
+  pre { font-size:.875rem; line-height:1.6; margin:0; padding:1rem 1.2rem; overflow-x:auto; }
 
-  header.site { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1.25rem; padding:1rem 0; border-bottom:1px solid var(--border); }
-  header.site .home { font-weight:700; font-size:1.1rem; color:var(--fg); text-decoration:none; margin-right:auto; }
-  header.site nav { display:flex; flex-wrap:wrap; gap:.25rem 1.1rem; }
-  header.site nav a { color:var(--fg); text-decoration:none; }
+  /* The stone band: header and hero, edge to edge in both modes. */
+  .mocknote, header.site, .hero { color:var(--stone-fg); border-image:linear-gradient(var(--stone) 0 0) 0 fill / 0 / 0 100vmax 1px; }
+  header.site { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1.5rem; padding:1.2rem 0; }
+  header.site .home { display:inline-flex; align-items:center; gap:.6rem; margin-right:auto; font-family:var(--display); font-size:1.6rem; color:var(--stone-fg); text-decoration:none; }
+  header.site nav { display:flex; flex-wrap:wrap; gap:.25rem 1.4rem; font-size:.8rem; letter-spacing:.14em; text-transform:uppercase; }
+  header.site nav a { color:var(--stone-muted); text-decoration:none; }
   header.site nav a:hover { color:var(--accent); }
+  .logo { position:relative; width:30px; height:20px; border-radius:11px 6px 12px 5px; background:#2b2932; overflow:hidden; }
+  .logo::after { content:""; position:absolute; left:4px; right:7px; top:8px; height:4px; border-radius:3px; background:var(--accent); transform:rotate(-9deg); }
 
-  .hero { padding:3.5rem 0 2rem; }
-  .hero h1 { font-size:clamp(1.9rem, 5vw, 2.8rem); line-height:1.15; margin:0 0 .8rem; max-width:22ch; }
-  .hero p { font-size:1.15rem; color:var(--muted); margin:0 0 1.5rem; max-width:60ch; }
+  .btn { display:inline-flex; align-items:center; min-height:48px; padding:0 1.5rem; border-radius:999px; font-weight:600; text-decoration:none; border:1px solid var(--rule); color:var(--fg); transition:transform .15s ease, border-color .15s; }
+  .btn:hover { transform:translateY(-1px); border-color:var(--accent); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  .hero .btn:not(.primary) { color:var(--stone-fg); border-color:#4a4538; }
   .cta { display:flex; flex-wrap:wrap; gap:.75rem; }
-  .btn { display:inline-block; padding:.6rem 1.1rem; border-radius:6px; font-weight:600; text-decoration:none; border:1px solid var(--border); color:var(--fg); }
-  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
 
-  section { padding:1.75rem 0; }
-  h2 { font-size:1.3rem; margin:0 0 .9rem; }
-  .install dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:.5rem 1rem; align-items:center; margin:0; }
-  .install dt { font-weight:600; font-size:.95rem; }
-  .install dd { margin:0; min-width:0; }
-  .install .note { color:var(--muted); font-size:.9rem; margin:.8rem 0 0; }
-  @media (max-width:560px) { .install dl { grid-template-columns:minmax(0,1fr); } .install dt { margin-top:.5rem; } }
+  /* Hero: the pitch left, the sample run as streaks on a stone right */
+  .hero { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:3rem; align-items:center; padding:3rem 0 5rem; }
+  @media (max-width:860px) { .hero { grid-template-columns:minmax(0,1fr); padding-top:1.5rem; } }
+  .eyebrow { display:inline-block; margin-bottom:1rem; font-size:.8rem; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); }
+  .hero h1 { font:400 clamp(2.6rem,6vw,4.4rem)/1.02 var(--display); margin:0 0 1.4rem; }
+  .hero h1 em { color:var(--accent); }
+  .hero h1 + p { font-size:1.1rem; color:var(--stone-muted); margin:0 0 2rem; max-width:46ch; }
 
-  .points { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:1rem; }
-  .point { border:1px solid var(--border); border-radius:8px; padding:1rem 1.1rem; }
-  .point h3 { margin:0 0 .35rem; font-size:1.02rem; }
-  .point p { margin:0; color:var(--muted); font-size:.95rem; }
+  .stone { margin:0; min-width:0; padding:1.6rem 1.75rem 1.5rem; border-radius:44px 26px 52px 30px; background:radial-gradient(120% 90% at 20% 0%,#2a2830,#1b1a20 60%,#141317); box-shadow:0 40px 70px -40px #000, inset 0 1px 0 rgba(255,255,255,.06); font:.8rem/1.4 var(--mono); color:var(--term-fg); }
+  .stone figcaption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem 1rem; margin-bottom:1.3rem; font-size:.75rem; letter-spacing:.12em; text-transform:uppercase; color:var(--term-muted); }
+  .streaks { display:grid; grid-template-columns:max-content minmax(0,1fr) minmax(0,1fr); gap:1.1rem; align-items:center; }
+  @media (max-width:480px) { .stone { padding:1.25rem 1.1rem; } .streaks { gap:1rem .7rem; } }
+  .streaks .h { color:var(--term-muted); }
+  .s { display:grid; grid-template-columns:minmax(0,1fr) 2.4em; gap:.6rem; align-items:center; color:var(--accent); }
+  .s i { display:block; width:100%; height:12px; border-radius:9px 3px 10px 2px; background:linear-gradient(90deg,rgba(226,179,60,.2),#e2b33c 16%,#f6d98a 52%,#d4a02c 88%,rgba(226,179,60,.35)); animation:streak 1s cubic-bezier(.2,.7,.2,1) both; }
+  .s.n1 i { width:33%; } .s.n2 i { width:67%; }
+  .s.bad { color:var(--term-fail); font-weight:700; }
+  .s.bad i { background:linear-gradient(90deg,rgba(228,106,82,.15),#9a4a3c 30%,#e46a52 70%,rgba(228,106,82,.3)); }
+  .streaks > :nth-child(5) i{animation-delay:.2s} .streaks > :nth-child(6) i{animation-delay:.5s} .streaks > :nth-child(8) i{animation-delay:.8s} .streaks > :nth-child(9) i{animation-delay:1.1s} .streaks > :nth-child(11) i{animation-delay:1.4s} .streaks > :nth-child(12) i{animation-delay:1.7s}
+  @keyframes streak { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0); } }
+  .verdict { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1rem; margin:1.6rem 0 0; padding-top:1.1rem; border-top:1px dashed rgba(237,230,214,.14); color:var(--term-muted); }
+  .stamp { display:inline-block; padding:.25rem .75rem; border:2px solid var(--term-fail); border-radius:4px 14px; color:var(--term-fail); font:.95rem var(--display); letter-spacing:.16em; text-transform:uppercase; transform:rotate(-3deg); animation:stamp .5s cubic-bezier(.3,1.4,.5,1) 2.2s both; }
+  @keyframes stamp { from { opacity:0; transform:translateX(-28px) rotate(-3deg); } to { opacity:1; transform:rotate(-3deg); } }
 
-  .example { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:1rem; }
+  /* Sections slide up as they scroll into view */
+  section { padding:3rem 0; }
+  section h2 { font:400 clamp(2rem,4.5vw,3rem)/1.1 var(--display); margin:0 0 .5rem; }
+  section .lede { color:var(--muted); margin:0 0 2rem; max-width:58ch; }
+  .js .reveal { opacity:0; transform:translateY(18px); transition:opacity .6s ease, transform .6s ease; }
+  .js .reveal.in { opacity:1; transform:none; }
+
+  /* Why: four benefits, each with a hallmark */
+  .why { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1.25rem; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:1.5rem 1.4rem 1.6rem; }
+  .card .k { display:inline-grid; place-items:center; min-width:44px; height:50px; padding:0 .4rem; margin-bottom:1rem; border:2px solid var(--fg); border-radius:6px 6px 22px 22px; font:1.2rem/1 var(--display); }
+  .card:nth-child(2) .k { border-radius:22px; } .card:nth-child(3) .k { height:44px; border-radius:4px 18px; } .card:nth-child(4) .k { border-radius:22px 22px 6px 6px; }
+  .card h3 { font:400 1.45rem/1.2 var(--display); margin:0 0 .5rem; }
+  .card p { margin:0; color:var(--muted); font-size:1rem; }
+
+  /* How it works: three steps in Roman numerals */
+  .steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:2rem; counter-reset:s; }
+  @media (max-width:760px) { .steps { grid-template-columns:minmax(0,1fr); } }
+  .step { counter-increment:s; padding-top:1.1rem; border-top:1px solid var(--rule); }
+  .step::before { content:counter(s, upper-roman); display:block; margin-bottom:.8rem; font:4rem/1 var(--display); color:var(--link); }
+  .step h3 { margin:0 0 .35rem; font-size:1.3rem; }
+  .step p { margin:0; color:var(--muted); font-size:1rem; }
+
+  /* Example and install lines: slabs of stone, dark in both modes */
+  .term { background:var(--term-bg); color:var(--term-fg); border-radius:18px 12px 22px 10px; border:1px solid rgba(255,255,255,.06); overflow:hidden; min-width:0; }
+  .example { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:2rem; }
   .example figure { margin:0; min-width:0; }
-  .example figcaption { font-size:.85rem; color:var(--muted); margin-bottom:.35rem; }
-  .ok { color:var(--pass); } .bad { color:var(--fail); font-weight:700; }
+  .example figcaption { font:.8rem var(--mono); letter-spacing:.08em; color:var(--muted); margin-bottom:.5rem; }
+  .prose h3 { font:400 1.5rem/1.2 var(--display); margin:.2rem 0 .8rem; }
+  .prose p { margin:0 0 .9rem; color:var(--muted); }
 
-  footer { border-top:1px solid var(--border); padding:1.25rem 0 2.5rem; color:var(--muted); font-size:.9rem; display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; }
+  /* Three points */
+  .points { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:2rem; }
+  .point { border-top:2px solid var(--accent); padding-top:1rem; }
+  .point h3 { margin:0 0 .35rem; font-size:1.2rem; }
+  .point p { margin:0; color:var(--muted); font-size:1rem; }
 
-  /* Sections slide up into place on load. */
-  .slide { animation:slide-up .5s ease-out both; }
-  .slide:nth-of-type(2) { animation-delay:.08s; } .slide:nth-of-type(3) { animation-delay:.16s; } .slide:nth-of-type(4) { animation-delay:.24s; }
-  @keyframes slide-up { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
-  @media (prefers-reduced-motion: reduce) { .slide { animation:none; } }
+  /* Install: OS tabs with a sliding gold highlight */
+  .tabs { position:relative; display:inline-flex; flex-wrap:wrap; padding:4px; border:1px solid var(--border); background:var(--panel); border-radius:24px; margin-bottom:1rem; }
+  .tabs button { position:relative; z-index:1; min-height:44px; font:inherit; font-size:.9rem; padding:.4rem 1rem; border:0; background:none; color:var(--muted); cursor:pointer; border-radius:999px; }
+  .tabs button[aria-selected="true"] { color:var(--on-accent); font-weight:600; }
+  .tabs .thumb { position:absolute; z-index:0; top:0; left:0; width:0; height:0; background:var(--accent); border-radius:999px; transition:transform .4s cubic-bezier(.3,.8,.2,1), width .4s cubic-bezier(.3,.8,.2,1), height .4s ease; }
+  .install pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .install .note { color:var(--muted); font-size:.9rem; margin:.8rem 0 0; }
+  .panel { margin-bottom:.75rem; }
+  .panel[hidden] { display:none; }
+  .panel:not([hidden]) { animation:slide-in .3s ease-out both; }
+  @keyframes slide-in { from { opacity:0; transform:translateX(-16px); } to { opacity:1; transform:none; } }
+
+  .final { text-align:center; }
+  .final .cta { justify-content:center; }
+
+  footer { border-top:1px solid var(--rule); padding:1.5rem 0 2.75rem; color:var(--muted); font-size:.9rem; display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; }
+  footer span:first-child { margin-right:auto; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .s i, .stamp, .panel:not([hidden]) { animation:none; }
+    .js .reveal { opacity:1; transform:none; transition:none; }
+    .tabs .thumb, .btn { transition:none; }
+  }
 </style>
 <script src="../nav.js" defer></script>
 </head>
 <body>
 <div class="wrap">
-<p class="mocknote">UI mock for <a href="../features/site.html">Website → Landing page</a>. <code>&lt;owner&gt;</code> stands for the GitHub owner.</p>
-
+<p class="mocknote">UI mock for <a href="../features/site.html">Website → Landing page</a>. <code>&lt;owner&gt;</code> stands for the GitHub owner. Streaks rub across the stone, the stamp slides in, sections slide up on scroll, and the install tabs slide their highlight.</p>
 <header class="site">
-  <a class="home" href="#">touchstone</a>
+  <a class="home" href="#"><span class="logo"></span>touchstone</a>
   <nav>
     <a href="#">Getting started</a>
     <a href="#">Spec</a>
@@ -69,41 +146,61 @@
   </nav>
 </header>
 
-<section class="hero slide">
-  <h1>Test your skills and MCP servers with real coding agents.</h1>
-  <p>Write test cases once, run them on Claude Code and OpenCode with the models you care about, and get a pass or fail you can gate CI on.</p>
-  <div class="cta">
-    <a class="btn primary" href="#">Get started</a>
-    <a class="btn" href="#">Releases</a>
+<div class="hero">
+  <div>
+    <span class="eyebrow">Assay office for skills and MCP servers</span>
+    <h1>Rub it on the stone. <em>See if it’s gold.</em></h1>
+    <p>Assayers tested gold by streaking it across a black touchstone. touchstone runs your skill or MCP server on Claude Code, OpenCode, and Codex with real models, and shows you what holds.</p>
+    <div class="cta">
+      <a class="btn primary" href="#">Get started</a>
+      <a class="btn" href="#install">Install</a>
+    </div>
+  </div>
+  <figure class="stone" aria-label="Example output of touchstone run">
+    <figcaption><span>$ touchstone run</span><span>gold passes, red fails</span></figcaption>
+    <div class="streaks">
+      <span class="h">case</span><span class="h">claude-code</span><span class="h">opencode</span>
+      <span>forecast</span><span class="s"><i></i>3/3</span><span class="s n1 bad"><i></i>1/3</span>
+      <span>no-trigger</span><span class="s"><i></i>3/3</span><span class="s"><i></i>3/3</span>
+      <span>rename</span><span class="s n2"><i></i>2/3</span><span class="s"><i></i>3/3</span>
+    </div>
+    <p class="verdict"><span class="stamp">1 of 6 failed</span> every transcript → report.html</p>
+  </figure>
+</div>
+
+<section class="reveal">
+  <h2>Why test them</h2>
+  <p class="lede">Skills and MCP servers run inside agents and models you don't control. Tests are how you stay in control.</p>
+  <div class="why">
+    <div class="card"><span class="k">I</span><h3>Robust skills and MCP servers</h3><p>Every change is checked against real runs, repeated to expose flakiness. You catch regressions before your users do.</p></div>
+    <div class="card"><span class="k">II</span><h3>Ensure compatibility with agents and models</h3><p>One suite, many targets. See exactly which agent and model combinations load your skill and call your tools, and which don't.</p></div>
+    <div class="card"><span class="k">III</span><h3>Test new models on day one</h3><p>A new model ships. Add one line to <code>targets</code>, run, and compare against what you have. No guessing, no manual poking.</p></div>
+    <div class="card"><span class="k">IV</span><h3>Business continuity, less lock-in</h3><p>When a model or agent changes under you, or a vendor retires it, a failing test tells you first. Switch with proof instead of hope.</p></div>
   </div>
 </section>
 
-<section class="install slide">
-  <h2>Install</h2>
-  <dl>
-    <dt>macOS, Apple silicon</dt>
-    <dd><pre>curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_arm64.tar.gz | sudo tar -xz -C /usr/local/bin touchstone</pre></dd>
-    <dt>macOS, Intel</dt>
-    <dd><pre>curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_amd64.tar.gz | sudo tar -xz -C /usr/local/bin touchstone</pre></dd>
-    <dt>Linux, x86-64</dt>
-    <dd><pre>curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_amd64.tar.gz | sudo tar -xz -C /usr/local/bin touchstone</pre></dd>
-    <dt>Linux, arm64</dt>
-    <dd><pre>curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_arm64.tar.gz | sudo tar -xz -C /usr/local/bin touchstone</pre></dd>
-  </dl>
-  <p class="note">Needs Docker. Check with <code>touchstone --version</code>.</p>
+<section class="reveal">
+  <h2>How it works</h2>
+  <p class="lede">A test case is a prompt and some checks. touchstone does the rest.</p>
+  <div class="steps">
+    <div class="step"><h3>Write a suite</h3><p>One <code>touchstone.yaml</code> lists your skill or MCP server, the agent and model targets, and the cases.</p></div>
+    <div class="step"><h3>Run it</h3><p>Every run gets a fresh, hardened container with a real agent and a real model. Cases repeat to show flakiness.</p></div>
+    <div class="step"><h3>Read the result</h3><p>A table in the terminal, a <code>report.html</code> with every transcript, and an exit code your CI understands.</p></div>
+  </div>
 </section>
 
-<section class="slide">
+<section class="reveal">
   <h2>One file, every agent</h2>
+  <p class="lede">Check that the right tool was called, that files came out right, or that the answer says what it should.</p>
   <div class="example">
     <figure>
       <figcaption>touchstone.yaml</figcaption>
-<pre>mcp:
+      <div class="term"><pre>mcp:
   - name: weather
     command: [npx, -y, weather-mcp]
 targets:
   - claude-code:claude-sonnet-5-5
-  - opencode:openrouter/qwen3-coder
+  - opencode:openrouter/qwen/qwen3-coder
 cases:
   - id: forecast
     prompt: What's the weather in Oslo?
@@ -115,33 +212,79 @@ cases:
     workspace: fixtures/python
     checks:
       - command: test -f bar.py
-      - mcp_not_called: weather</pre>
+      - mcp_not_called: weather</pre></div>
     </figure>
-    <figure>
-      <figcaption>touchstone run</figcaption>
-<pre>case        claude-code:sonnet  opencode:qwen3-coder
-forecast    <span class="ok">3/3 pass</span>            <span class="bad">1/3 FAIL</span>
-no-trigger  <span class="ok">2/3 pass</span>            <span class="ok">3/3 pass</span>
-
-<span class="bad">FAIL</span>  1 of 4 failed  →  .touchstone/results/…/report.html</pre>
-    </figure>
+    <div class="prose">
+      <h3>Pick the check that fits</h3>
+      <p><code>mcp_called</code> and <code>mcp_not_called</code> show whether the agent reached for your server at the right time, and left it alone otherwise.</p>
+      <p><code>command</code> runs in the workspace after the agent is done, so you test the files it left, not what it said.</p>
+      <p><code>rubric</code> covers what a command can't see, such as whether the answer states the temperature in °C.</p>
+    </div>
   </div>
 </section>
 
-<section class="slide">
+<section class="reveal">
   <div class="points">
-    <div class="point"><h3>Real agents, real models</h3><p>Claude Code and OpenCode run your cases with the models you pick.</p></div>
-    <div class="point"><h3>A fresh container per run</h3><p>Agents get all permissions, and the host stays out of reach.</p></div>
-    <div class="point"><h3>Built for CI</h3><p>One command, a clear exit code, and an HTML report to upload.</p></div>
+    <div class="point"><h3>Real agents, real models</h3><p>No mocks of the thing you ship. The agent loads your skill and calls your server like a user's would.</p></div>
+    <div class="point"><h3>A fresh container per run</h3><p>Each run is isolated and hardened, so one case can't leak into the next and your host stays clean.</p></div>
+    <div class="point"><h3>One command for CI</h3><p><code>touchstone run</code> exits non-zero when a case fails. Upload the report as an artifact and move on.</p></div>
+  </div>
+</section>
+
+<section class="install reveal" id="install">
+  <h2>Install</h2>
+  <p class="lede">One line. It downloads the release archive and puts <code>touchstone</code> on your <code>PATH</code>.</p>
+  <div class="tabs" role="tablist" aria-label="Operating system">
+    <span class="thumb"></span>
+    <button role="tab" aria-selected="true">macOS, Apple silicon</button>
+    <button role="tab" aria-selected="false">macOS, Intel</button>
+    <button role="tab" aria-selected="false">Linux, x86-64</button>
+    <button role="tab" aria-selected="false">Linux, arm64</button>
+  </div>
+  <div class="panel term"><pre>sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_arm64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+  <div class="panel term" hidden><pre>sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_amd64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+  <div class="panel term" hidden><pre>sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_amd64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+  <div class="panel term" hidden><pre>sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_arm64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+  <p class="note">Needs Docker. Check with <code>touchstone --version</code>. The page picks your OS when it can tell; without JavaScript, all four lines show.</p>
+</section>
+
+<section class="final reveal">
+  <h2>Run your first eval in five minutes.</h2>
+  <div class="cta">
+    <a class="btn primary" href="#">Getting started</a>
+    <a class="btn" href="#">Spec</a>
+    <a class="btn" href="#">Releases</a>
   </div>
 </section>
 
 <footer>
-  <span>MIT license</span>
-  <a href="#">Spec</a>
+  <span>touchstone · MIT license</span>
   <a href="#">GitHub</a>
+  <a href="#">Spec</a>
   <a href="#">Releases</a>
 </footer>
 </div>
+
+<script>
+  // Mock behavior only. Sliding tab: a thumb moves under the selected button.
+  const tabs = document.querySelector('.install .tabs');
+  const thumb = tabs.querySelector('.thumb'), btns = [...tabs.querySelectorAll('button')];
+  const panels = [...document.querySelectorAll('.panel')];
+  let cur = /Mac/.test(navigator.platform + ' ' + navigator.userAgent) ? 0 : 2;
+  function pick(i) {
+    cur = i;
+    btns.forEach((b, j) => b.setAttribute('aria-selected', i === j));
+    panels.forEach((p, j) => p.hidden = i !== j);
+    const b = btns[i];
+    thumb.style.width = b.offsetWidth + 'px';
+    thumb.style.height = b.offsetHeight + 'px';
+    thumb.style.transform = 'translate(' + b.offsetLeft + 'px,' + b.offsetTop + 'px)';
+  }
+  btns.forEach((b, i) => b.addEventListener('click', () => pick(i)));
+  addEventListener('resize', () => pick(cur));
+  pick(cur);
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+</script>
 </body>
 </html>

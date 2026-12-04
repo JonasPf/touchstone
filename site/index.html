@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>touchstone — test skills and MCP servers with real coding agents</title>
-<meta name="description" content="Write test cases once and run them on Claude Code and OpenCode with real models, each run in its own container.">
+<meta name="description" content="Write test cases once and run them on Claude Code, OpenCode, and Codex with real models, each run in its own container.">
+<script>document.documentElement.className = "js";</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="landing">
 <div class="wrap">
 <header class="site">
-  <a class="home" href="index.html">touchstone</a>
+  <a class="home" href="index.html"><span class="logo"></span>touchstone</a>
   <nav>
     <a href="docs/getting-started.html">Getting started</a>
     <a href="spec/index.html">Spec</a>
@@ -18,36 +19,56 @@
   </nav>
 </header>
 
-<section class="hero slide">
-  <h1>Test your skills and MCP servers with real coding agents.</h1>
-  <p>Write test cases once, run them on Claude Code and OpenCode with the models you care about, and get a pass or fail you can gate CI on.</p>
-  <div class="cta">
-    <a class="btn primary" href="docs/getting-started.html">Get started</a>
-    <a class="btn" href="https://github.com/&lt;owner&gt;/touchstone/releases">Releases</a>
+<div class="hero">
+  <div>
+    <span class="eyebrow">Assay office for skills and MCP servers</span>
+    <h1>Rub it on the stone. <em>See if it’s gold.</em></h1>
+    <p>Assayers tested gold by streaking it across a black touchstone. touchstone runs your skill or MCP server on Claude Code, OpenCode, and Codex with real models, and shows you what holds.</p>
+    <div class="cta">
+      <a class="btn primary" href="docs/getting-started.html">Get started</a>
+      <a class="btn" href="#install">Install</a>
+    </div>
+  </div>
+  <figure class="stone" aria-label="Example output of touchstone run">
+    <figcaption><span>$ touchstone run</span><span>gold passes, red fails</span></figcaption>
+    <div class="streaks">
+      <span class="h">case</span><span class="h">claude-code</span><span class="h">opencode</span>
+      <span>forecast</span><span class="s"><i></i>3/3</span><span class="s n1 bad"><i></i>1/3</span>
+      <span>no-trigger</span><span class="s"><i></i>3/3</span><span class="s"><i></i>3/3</span>
+      <span>rename</span><span class="s n2"><i></i>2/3</span><span class="s"><i></i>3/3</span>
+    </div>
+    <p class="verdict"><span class="stamp">1 of 6 failed</span> every transcript → report.html</p>
+  </figure>
+</div>
+
+<section class="reveal" id="why">
+  <h2>Why test them</h2>
+  <p class="lede">Skills and MCP servers run inside agents and models you don't control. Tests are how you stay in control.</p>
+  <div class="why">
+    <div class="card"><span class="k">I</span><h3>Robust skills and MCP servers</h3><p>Every change is checked against real runs, repeated to expose flakiness. You catch regressions before your users do.</p></div>
+    <div class="card"><span class="k">II</span><h3>Ensure compatibility with agents and models</h3><p>One suite, many targets. See exactly which agent and model combinations load your skill and call your tools, and which don't.</p></div>
+    <div class="card"><span class="k">III</span><h3>Test new models on day one</h3><p>A new model ships. Add one line to <code>targets</code>, run, and compare against what you have. No guessing, no manual poking.</p></div>
+    <div class="card"><span class="k">IV</span><h3>Business continuity, less lock-in</h3><p>When a model or agent changes under you, or a vendor retires it, a failing test tells you first. Switch with proof instead of hope.</p></div>
   </div>
 </section>
 
-<section class="slide">
-  <h2>Install</h2>
-  <dl class="install">
-    <dt>macOS, Apple silicon</dt>
-    <dd><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_arm64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></dd>
-    <dt>macOS, Intel</dt>
-    <dd><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_amd64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></dd>
-    <dt>Linux, x86-64</dt>
-    <dd><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_amd64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></dd>
-    <dt>Linux, arm64</dt>
-    <dd><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_arm64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></dd>
-  </dl>
-  <p class="note">Needs Docker. Check the install with <code>touchstone --version</code>.</p>
+<section class="reveal">
+  <h2>How it works</h2>
+  <p class="lede">A test case is a prompt and some checks. touchstone does the rest.</p>
+  <div class="steps">
+    <div class="step"><h3>Write a suite</h3><p>One <code>touchstone.yaml</code> lists your skill or MCP server, the agent and model targets, and the cases.</p></div>
+    <div class="step"><h3>Run it</h3><p>Every run gets a fresh, hardened container with a real agent and a real model. Cases repeat to show flakiness.</p></div>
+    <div class="step"><h3>Read the result</h3><p>A table in the terminal, a <code>report.html</code> with every transcript, and an exit code your CI understands.</p></div>
+  </div>
 </section>
 
-<section class="slide">
+<section class="reveal">
   <h2>One file, every agent</h2>
+  <p class="lede">Check that the right tool was called, that files came out right, or that the answer says what it should.</p>
   <div class="example">
     <figure>
       <figcaption>touchstone.yaml</figcaption>
-<pre class="suite">mcp:
+      <div class="term"><pre class="suite">mcp:
   - name: weather
     command: [npx, -y, weather-mcp]
 targets:
@@ -64,33 +85,69 @@ cases:
     workspace: fixtures/python
     checks:
       - command: test -f bar.py
-      - mcp_not_called: weather</pre>
+      - mcp_not_called: weather</pre></div>
     </figure>
-    <figure>
-      <figcaption>touchstone run</figcaption>
-<pre>case        claude-code:claude-sonnet-5-5  opencode:openrouter/qwen/qwen3-coder
-forecast    <span class="ok">3/3 pass</span>                       <span class="bad">1/3 FAIL</span>
-no-trigger  <span class="ok">2/3 pass</span>                       <span class="ok">3/3 pass</span>
-
-<span class="bad">FAIL</span>  1 of 4 failed  →  .touchstone/results/20261112T210455Z/report.html</pre>
-    </figure>
+    <div class="prose">
+      <h3>Pick the check that fits</h3>
+      <p><code>mcp_called</code> and <code>mcp_not_called</code> show whether the agent reached for your server at the right time, and left it alone otherwise.</p>
+      <p><code>command</code> runs in the workspace after the agent is done, so you test the files it left, not what it said.</p>
+      <p><code>rubric</code> covers what a command can't see, such as whether the answer states the temperature in °C.</p>
+    </div>
   </div>
 </section>
 
-<section class="slide">
+<section class="reveal">
   <div class="points">
-    <div class="point"><h3>Real agents, real models</h3><p>Claude Code and OpenCode run your cases with the models you pick.</p></div>
+    <div class="point"><h3>Real agents, real models</h3><p>The agent loads your skill and calls your server like a user's would.</p></div>
     <div class="point"><h3>A fresh container per run</h3><p>Agents get all permissions, and the host stays out of reach.</p></div>
-    <div class="point"><h3>Built for CI</h3><p>One command, a clear exit code, and an HTML report to keep.</p></div>
+    <div class="point"><h3>One command for CI</h3><p><code>touchstone run</code> exits non-zero when a case fails. Keep the HTML report as an artifact.</p></div>
+  </div>
+</section>
+
+<section class="reveal" id="install">
+  <h2>Install</h2>
+  <p class="lede">One line. It downloads the release archive and puts <code>touchstone</code> on your <code>PATH</code>.</p>
+  <div class="install">
+  <div class="tabs" role="tablist" aria-label="Operating system" hidden>
+    <span class="thumb"></span>
+    <button role="tab" aria-selected="true">macOS, Apple silicon</button>
+    <button role="tab" aria-selected="false">macOS, Intel</button>
+    <button role="tab" aria-selected="false">Linux, x86-64</button>
+    <button role="tab" aria-selected="false">Linux, arm64</button>
+  </div>
+  <div class="panel term"><p class="os">macOS, Apple silicon</p><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_arm64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+  <div class="panel term"><p class="os">macOS, Intel</p><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_darwin_amd64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+  <div class="panel term"><p class="os">Linux, x86-64</p><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_amd64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+  <div class="panel term"><p class="os">Linux, arm64</p><pre class="cmd">sudo mkdir -p /usr/local/bin &amp;&amp; curl -fsSL https://github.com/&lt;owner&gt;/touchstone/releases/latest/download/touchstone_linux_arm64.tar.gz | sudo tar -xzf - -C /usr/local/bin touchstone</pre></div>
+  </div>
+  <p class="note">Needs Docker. Check the install with <code>touchstone --version</code>.</p>
+</section>
+
+<section class="final reveal">
+  <h2>Run your first eval in five minutes.</h2>
+  <div class="cta">
+    <a class="btn primary" href="docs/getting-started.html">Getting started</a>
+    <a class="btn" href="spec/index.html">Spec</a>
+    <a class="btn" href="https://github.com/&lt;owner&gt;/touchstone/releases">Releases</a>
   </div>
 </section>
 
 <footer class="site">
   <span>MIT license</span>
-  <a href="spec/index.html">Spec</a>
   <a href="https://github.com/&lt;owner&gt;/touchstone">GitHub</a>
+  <a href="spec/index.html">Spec</a>
   <a href="https://github.com/&lt;owner&gt;/touchstone/releases">Releases</a>
 </footer>
 </div>
+
+<script src="tabs.js"></script>
+<script>
+(function () {
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { threshold: 0.15 });
+  [].forEach.call(document.querySelectorAll(".reveal"), function (el) { io.observe(el); });
+})();
+</script>
 </body>
 </html>

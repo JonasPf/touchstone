@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authentication — touchstone</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="site">
+  <a class="home" href="../index.html"><span class="logo"></span>touchstone</a>
+  <nav>
+    <a href="getting-started.html">Getting started</a>
+    <a href="../spec/index.html">Spec</a>
+    <a href="https://github.com/&lt;owner&gt;/touchstone">GitHub</a>
+  </nav>
+</header>
+<nav class="guides" aria-label="Guides">
+  <a href="getting-started.html">Getting started</a>
+  <a href="authentication.html" aria-current="page">Authentication</a>
+  <a href="writing-cases.html">Writing cases</a>
+  <a href="mcp-servers.html">Testing MCP servers</a>
+  <a href="ci.html">Running in CI</a>
+  <a href="skill.html">The touchstone skill</a>
+</nav>
+
+<main class="guide">
+<h1>Authentication</h1>
+<p class="lead">Each agent needs a way to reach its model: an API key, or a login to a subscription. This page shows the options and how to keep keys safe.</p>
+
+<h2>How touchstone finds credentials</h2>
+<ul>
+  <li>touchstone reads keys from its own environment and passes the ones an agent needs into that agent's container. It passes nothing else.</li>
+  <li>It also copies an agent's stored login into the container, if you have one.</li>
+  <li>It loads no <code>.env</code> file.</li>
+  <li>If a target's agent has neither, <code>touchstone run</code> stops with exit code 2 and names what is missing.</li>
+</ul>
+
+<h2>Claude Code</h2>
+<ul>
+  <li><b>API key:</b> set <code>ANTHROPIC_API_KEY</code>.</li>
+  <li><b>Claude subscription:</b> run <code>claude setup-token</code> once, and set the token it prints as <code>CLAUDE_CODE_OAUTH_TOKEN</code>. On Linux, an existing <code>claude</code> login in <code>~/.claude/.credentials.json</code> is used as is. On macOS, Claude Code keeps its login in the Keychain, so use the token.</li>
+</ul>
+
+<h2>OpenCode</h2>
+<ul>
+  <li><b>API key:</b> set <code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, or <code>OPENROUTER_API_KEY</code>, to match your target's provider.</li>
+  <li><b>Stored login:</b> logins you made with <code>opencode auth login</code> are used too. This needs OpenCode 2 on your <code>PATH</code>.</li>
+</ul>
+
+<h2>Codex</h2>
+<ul>
+  <li><b>API key:</b> set <code>CODEX_API_KEY</code>.</li>
+  <li><b>ChatGPT login:</b> after <code>codex login</code>, <code>~/.codex/auth.json</code> is used, if Codex keeps credentials in a file. Where it uses the system keychain instead, set <code>CODEX_API_KEY</code>.</li>
+</ul>
+<p>The exact variables and files are in the spec's <a href="../spec/features/agents.html#auth">Auth</a> table.</p>
+
+<h2>Subscription or API key?</h2>
+<ul>
+  <li>A subscription login saves you from creating a key, and it is handy for trying touchstone.</li>
+  <li>An eval starts cases × targets × runs agent runs, and on a subscription they all count against its usage limits. Iterate with <code>touchstone run --runs 1</code>.</li>
+  <li>In CI, use an API key stored as a secret.</li>
+</ul>
+
+<h2>The judge key</h2>
+<p><code>rubric</code> checks and <code>replies</code> use a judge model through OpenRouter, so a suite that has either needs <code>OPENROUTER_API_KEY</code> as well, whatever agent it runs. A subscription can't stand in for it.</p>
+
+<h2>Keep secrets out of your environment</h2>
+<p>The quickest way to pass a key is <code>ANTHROPIC_API_KEY=sk-ant-... touchstone run</code>. Exporting it in your shell profile is easy but risky: every program you start inherits it, and it sits in plain text in dotfiles and history.</p>
+<p>A better habit is a secret manager that sets the variables only for the command it runs. touchstone doesn't care which one. For example, with <a href="https://fnox.jdx.dev">fnox</a>:</p>
+<pre>fnox set ANTHROPIC_API_KEY
+fnox set OPENROUTER_API_KEY
+fnox exec -- touchstone run</pre>
+<p>Other ways that put the variables into touchstone's environment work the same:</p>
+<pre>op run -- touchstone run         # 1Password: variables hold op:// references
+direnv exec . touchstone run     # direnv: an .envrc you keep out of git</pre>
+<p>Whatever you use, never commit a key. In CI, use the platform's secrets (see <a href="ci.html">Running in CI</a>).</p>
+</main>
+
+<footer class="site">
+  <span>MIT license</span>
+  <a href="../spec/index.html">Spec</a>
+  <a href="https://github.com/&lt;owner&gt;/touchstone">GitHub</a>
+  <a href="https://github.com/&lt;owner&gt;/touchstone/releases">Releases</a>
+</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing MCP servers — touchstone</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="site">
+  <a class="home" href="../index.html"><span class="logo"></span>touchstone</a>
+  <nav>
+    <a href="getting-started.html">Getting started</a>
+    <a href="../spec/index.html">Spec</a>
+    <a href="https://github.com/&lt;owner&gt;/touchstone">GitHub</a>
+  </nav>
+</header>
+<nav class="guides" aria-label="Guides">
+  <a href="getting-started.html">Getting started</a>
+  <a href="authentication.html">Authentication</a>
+  <a href="writing-cases.html">Writing cases</a>
+  <a href="mcp-servers.html" aria-current="page">Testing MCP servers</a>
+  <a href="ci.html">Running in CI</a>
+  <a href="skill.html">The touchstone skill</a>
+</nav>
+
+<main class="guide">
+<h1>Testing MCP servers</h1>
+<p class="lead">Testing an MCP server works like testing a skill. This page covers only what differs. Start with <a href="getting-started.html">Getting started</a>.</p>
+
+<h2>What differs</h2>
+<ul>
+  <li>You list the server under <code>mcp</code> instead of <code>skills</code>. touchstone starts it for each run, inside the run's container.</li>
+  <li>You check <code>mcp_called</code> and <code>mcp_not_called</code> instead of <code>skill_loaded</code> and <code>skill_not_loaded</code>.</li>
+  <li>The server has to start in a clean container, which a skill never needs.</li>
+</ul>
+
+<h2>Add the server</h2>
+<p>A local server is a <code>command</code>. A remote one is a <code>url</code>. Pass secrets with <code>${NAME}</code>, which is replaced by that variable from touchstone's environment:</p>
+<pre class="suite">mcp:
+  - name: weather
+    command: [npx, -y, weather-mcp]
+    env:
+      WEATHER_API_KEY: ${WEATHER_API_KEY}
+  - name: docs
+    url: https://example.com/mcp
+    headers:
+      Authorization: Bearer ${DOCS_TOKEN}
+targets:
+  - claude-code:claude-sonnet-5-5
+cases:
+  - id: uses-weather
+    prompt: What's the weather in Oslo?
+    checks:
+      - mcp_called: weather.forecast</pre>
+<p>A server has exactly one of <code>command</code> or <code>url</code>. <code>${NAME}</code> is the only way a host variable reaches the container besides agent keys. All fields: <a href="../spec/features/suite.html#mcp">MCP server fields</a>.</p>
+
+<h2>Is the server called?</h2>
+<p>As with skills, write a trigger pair: a prompt that should use a tool, and a nearby one that should not.</p>
+<ul>
+  <li><code>mcp_called: weather</code> passes on a call to any tool of the server. <code>mcp_called: weather.forecast</code> needs that tool.</li>
+  <li><code>mcp_not_called: weather</code> catches tool descriptions that are too broad, so the agent reaches for your server when it shouldn't.</li>
+  <li>If the agent never calls the right tool, the tool's name or description is usually the cause. Reword it and run again.</li>
+</ul>
+
+<h2>Did it work?</h2>
+<ul>
+  <li>For a server that changes files, check the workspace with a <code>command</code>.</li>
+  <li>For a server that returns data, check the agent's answer with a <code>rubric</code>, such as "The answer gives the temperature in °C".</li>
+</ul>
+<p>More: <a href="writing-cases.html">Writing cases</a>.</p>
+
+<h2>Getting the server to start</h2>
+<p>Every agent image has Node, Python, and uv, so servers started with <code>npx</code> or <code>uvx</code> work, and the container has outbound network access. For anything else, add layers with a suite <code>dockerfile</code>:</p>
+<pre>dockerfile: Dockerfile.touchstone     # in touchstone.yaml</pre>
+<pre>ARG BASE
+FROM $BASE
+COPY my-server /usr/local/bin/my-server</pre>
+<p>The build context is the folder with <code>touchstone.yaml</code>. Details: <a href="../spec/features/sandbox.html#images">Images</a>.</p>
+<ul>
+  <li>A server that fails to start looks like an agent that never calls it. Open the run in <code>report.html</code> to see.</li>
+  <li>A server that needs a secret fails without it. Check that the variable named in <code>${NAME}</code> is set.</li>
+</ul>
+</main>
+
+<footer class="site">
+  <span>MIT license</span>
+  <a href="../spec/index.html">Spec</a>
+  <a href="https://github.com/&lt;owner&gt;/touchstone">GitHub</a>
+  <a href="https://github.com/&lt;owner&gt;/touchstone/releases">Releases</a>
+</footer>
+</div>
+</body>
+</html>
