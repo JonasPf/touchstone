@@ -1,6 +1,6 @@
 # touchstone — Agent Guide
 
-touchstone is a Go command-line tool that tests skills and MCP servers with real coding agents (Claude Code, OpenCode 2) and real models. Each run happens in its own hardened Docker container. See [`specs/index.html`](specs/index.html).
+touchstone is a Go command-line tool that tests skills and MCP servers with real coding agents (Claude Code, OpenCode 2, Codex) and real models. Each run happens in its own hardened Docker container. See [`specs/index.html`](specs/index.html).
 
 The repo also holds a separate product, the `touchstone` skill in `skill/`. It uses touchstone only through its commands, the suite format, and `results.json`; touchstone's code and tests must not depend on it (ADR 0006).
 
@@ -19,7 +19,7 @@ Tools, environment variables, and workflows are managed by mise (`mise.toml`); s
 | **Smoke** | `mise run smoke` | Real agents and models; keys from fnox; costs money. Runs touchstone's smoke suite. Run before releases that change an agent version. Not part of `check`. |
 | **Skill check** | `mise run skill:check` | Validates the skill's suite and its AC coverage. Part of `check`. |
 | **Skill smoke** | `mise run skill:smoke` | Runs the skill's suite with real agents; keys from fnox; costs money. Not part of `check`. |
-| **Bump agents** | `mise run bump-agents` | Pins the latest Claude Code and OpenCode 2; if a pin changed, runs `check` and `smoke` (costs money). |
+| **Bump agents** | `mise run bump-agents` | Pins the latest Claude Code, OpenCode 2, and Codex; if a pin changed, runs `check` and `smoke` (costs money). |
 | **Check** | `mise run check` | Build, lint, test, e2e, skill:check. The pre-commit gate. |
 | **Spec** | `mise run spec` | Serves `./specs` at `http://localhost:8000`. |
 | **Site build** | `mise run site:build` | Builds the website (`site/` plus `specs/` as `spec/`) into `bin/site/`. |

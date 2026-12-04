@@ -15,7 +15,7 @@ var claudeCode = &Agent{
 	LoginFile: ".claude/.credentials.json",
 	install:   "RUN npm install -g @anthropic-ai/claude-code@" + claudeCodeVersion + "\n",
 	skillsDir: ".claude/skills",
-	config: func(servers []suite.MCPServer, lookup func(string) string) (string, any) {
+	config: func(servers []suite.MCPServer, lookup func(string) string) (string, []byte) {
 		mcp := map[string]any{}
 		for _, s := range servers {
 			if s.URL != "" {
@@ -24,7 +24,7 @@ var claudeCode = &Agent{
 				mcp[s.Name] = map[string]any{"type": "stdio", "command": s.Command[0], "args": s.Command[1:], "env": expandAll(s.Env, lookup)}
 			}
 		}
-		return ".claude.json", map[string]any{"hasCompletedOnboarding": true, "mcpServers": mcp}
+		return ".claude.json", jsonConfig(map[string]any{"hasCompletedOnboarding": true, "mcpServers": mcp})
 	},
 	command: func(model, prompt string, _ *suite.Suite, replies bool) []string {
 		if replies {

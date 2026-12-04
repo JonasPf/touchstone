@@ -9,12 +9,12 @@
 </head>
 <body>
 <h1>Agents</h1>
-<p>touchstone drives two coding agent CLIs through one adapter each, so the same case means the same thing on every agent.</p>
+<p>touchstone drives three coding agent CLIs through one adapter each, so the same case means the same thing on every agent.</p>
 
 <h2>Targets</h2>
 <ul>
   <li>Format: <code>agent:model</code>. Split at the first <code>:</code>.</li>
-  <li>Agents: <code>claude-code</code> (Claude Code) and <code>opencode</code> (OpenCode 2; OpenCode 1 is not supported). Any other agent is a validation error.</li>
+  <li>Agents: <code>claude-code</code> (Claude Code) and <code>opencode</code> (OpenCode 2; OpenCode 1 is not supported), and <code>codex</code> (OpenAI Codex CLI). Any other agent is a validation error.</li>
   <li>touchstone passes <code>model</code> to the agent as is and does not check it. An unknown model makes the agent fail, so the run errors.</li>
 </ul>
 
@@ -24,12 +24,14 @@
   <tr><th>Agent</th><th>Env vars passed</th><th>Stored login</th></tr>
   <tr><td><code>claude-code</code></td><td><code>ANTHROPIC_API_KEY</code>, <code>CLAUDE_CODE_OAUTH_TOKEN</code></td><td><code>~/.claude/.credentials.json</code>, copied into the container.</td></tr>
   <tr><td><code>opencode</code></td><td><code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>OPENROUTER_API_KEY</code></td><td>Logins from <code>opencode auth login</code>: touchstone runs <code>opencode auth export</code> on the host and feeds the output to <code>opencode auth import</code> in the container. Needs OpenCode 2 on the host; with no <code>opencode</code> on the <code>PATH</code>, or OpenCode 1, there is no stored login.</td></tr>
+  <tr><td><code>codex</code></td><td><code>CODEX_API_KEY</code></td><td><code>~/.codex/auth.json</code>, copied into the container.</td></tr>
 </table>
 <ul>
   <li>touchstone passes only the env vars that are set on the host, and copies only a stored login that exists.</li>
   <li>The host env is touchstone's own process env; touchstone loads no env file (see <a href="../adr/0007-keys-from-host-env.html">ADR 0007</a>).</li>
   <li>A target whose agent has none of its env vars and no stored login fails setup (exit 2) with a message naming what is missing.</li>
   <li>On macOS, Claude Code keeps its login in the Keychain, not in a file. Users there set <code>CLAUDE_CODE_OAUTH_TOKEN</code> (from <code>claude setup-token</code>) or <code>ANTHROPIC_API_KEY</code>.</li>
+  <li>Codex keeps its login in <code>~/.codex/auth.json</code> only when its <code>cli_auth_credentials_store</code> is <code>file</code>. Where it uses the keychain instead, users set <code>CODEX_API_KEY</code>.</li>
   <li>How env vars and files enter the container: <a href="sandbox.html">Sandbox</a>.</li>
 </ul>
 
@@ -46,6 +48,7 @@
   <tr><th>Agent</th><th>Skills folder</th><th>MCP config</th><th>Command</th></tr>
   <tr><td><code>claude-code</code></td><td><code>~/.claude/skills/&lt;name&gt;/</code></td><td><code>mcpServers</code> in <code>~/.claude.json</code></td><td><code>claude --print --model &lt;model&gt; --output-format stream-json --verbose --dangerously-skip-permissions &lt;prompt&gt;</code></td></tr>
   <tr><td><code>opencode</code></td><td><code>~/.config/opencode/skills/&lt;name&gt;/</code></td><td><code>mcp.servers</code> in <code>~/.config/opencode/opencode.json</code></td><td>Starts <code>opencode serve</code> on <code>127.0.0.1</code>, waits until no MCP server is pending (at most 2 minutes), then runs <code>opencode run --server &lt;url&gt; --format json --auto --model &lt;model&gt; &lt;prompt&gt;</code>.</td></tr>
+  <tr><td><code>codex</code></td><td><code>~/.agents/skills/&lt;name&gt;/</code></td><td><code>[mcp_servers.&lt;name&gt;]</code> tables in <code>~/.codex/config.toml</code></td><td><code>codex exec --json --model &lt;model&gt; --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check &lt;prompt&gt;</code></td></tr>
 </table>
 <p><code>${NAME}</code> values are filled in when the MCP config is written.</p>
 <p>OpenCode starts MCP servers in the background and doesn't wait for them before its first model call, so a server that <code>npx</code> or <code>uvx</code> still has to download would miss the first turn. The wait makes every server connected or failed before the agent starts; the status goes to the agent's stderr.</p>
@@ -61,9 +64,9 @@
 </ul>
 <h3>Where questions come from</h3>
 <ul>
-  <li><b>End of turn (both agents):</b> the agent's last message of a turn is the question. A picked reply's <code>answer</code> is sent as the next user message and the agent continues. A picked <code>stop</code> reply, or <code>none of these</code>, ends the run normally and its checks run. <code>opencode</code> continues with <code>opencode run --continue</code> on the same server.</li>
+  <li><b>End of turn (every agent):</b> the agent's last message of a turn is the question. A picked reply's <code>answer</code> is sent as the next user message and the agent continues. A picked <code>stop</code> reply, or <code>none of these</code>, ends the run normally and its checks run. <code>opencode</code> continues with <code>opencode run --continue</code> on the same server, <code>codex</code> with <code>codex exec resume --last</code>.</li>
   <li><b>Ask tool (<code>claude-code</code> only):</b> in a run with replies, Claude Code is started with <code>--input-format stream-json --permission-prompt-tool stdio</code>, which makes its <code>AskUserQuestion</code> tool available (<code>--print</code> alone does not offer it, so the model asks in plain text). Each question has option labels. The picked reply's <code>answer</code> becomes the choice: the option whose label equals it (ignoring case); else a second JEV <code>choice</code> call over the option labels, with the <code>answer</code> as its instructions. If no reply with an <code>answer</code> is picked (<code>none of these</code>, or a <code>stop</code> reply, since a tool call can't end the run), the choice is the option whose label ends in <code>(Recommended)</code>, else the first option. The call is always answered. Other permission requests are approved, as everywhere else.</li>
-  <li><code>opencode</code> has the end-of-turn replies only: its question tool is cancelled in non-interactive runs.</li>
+  <li><code>opencode</code> has the end-of-turn replies only: its question tool is cancelled in non-interactive runs. So has <code>codex</code>: <code>codex exec</code> has no ask tool.</li>
 </ul>
 <h3>Limits</h3>
 <ul>
@@ -83,10 +86,11 @@
 </table>
 <ul>
   <li><b>First event:</b> a <code>message</code> with role <code>user</code> holding the case prompt.</li>
-  <li><b>Agent-reported errors:</b> an error the agent reports in its event output (Claude Code's <code>result</code> with <code>is_error</code>, OpenCode's <code>error</code> event) makes the run's status <code>error</code>, even if the agent exits 0.</li>
+  <li><b>Agent-reported errors:</b> an error the agent reports in its event output (Claude Code's <code>result</code> with <code>is_error</code>, OpenCode's <code>error</code> event, Codex's <code>turn.failed</code> and <code>error</code> events) makes the run's status <code>error</code>, even if the agent exits 0.</li>
   <li><b>MCP calls:</b> the adapter maps each agent's native MCP tool name to <code>{server, tool}</code> using the suite's server names.</li>
+  <li><b>Codex:</b> each <code>mcp_tool_call</code> item becomes a <code>tool_call</code> with tool <code>&lt;server&gt;.&lt;tool&gt;</code>, and its result a <code>tool_result</code>. A <code>command_execution</code> item becomes a <code>tool_call</code> with tool <code>command_execution</code> and input <code>{command}</code>, and its output a <code>tool_result</code>, an error when the exit code is not 0. Token usage is from <code>turn.completed</code>: <code>input_tokens</code> and <code>output_tokens</code>, which already count cached and reasoning tokens.</li>
   <li><b>OpenCode code mode:</b> OpenCode doesn't offer MCP tools as tools. The model calls its <code>execute</code> tool with code, and the event lists the MCP calls that code made. Each becomes its own <code>tool_call</code> after the <code>execute</code> call, with id <code>&lt;execute id&gt;.&lt;n&gt;</code> and tool <code>&lt;server&gt;.&lt;tool&gt;</code>.</li>
-  <li><b>Skill loads:</b> a <code>tool_call</code> sets <code>skill</code> when it invokes the agent's skill tool for that skill, or reads that skill's <code>SKILL.md</code>.</li>
+  <li><b>Skill loads:</b> a <code>tool_call</code> sets <code>skill</code> when it invokes the agent's skill tool for that skill, or reads that skill's <code>SKILL.md</code> (for Codex: a command that names that file).</li>
   <li><b>Final message:</b> the last <code>message</code> with role <code>assistant</code>.</li>
 </ul>
 
@@ -105,6 +109,7 @@
     <b>Given</b> a case with the replies <code>question: which color, answer: A</code>, <code>question: which size, answer: B</code>, and <code>question: the work is finished, stop: true</code><br>
     <b>When</b> the agent ends a turn asking "Which color?", and JEV picks the first reply; the agent then ends another turn with "Done. Want anything else?", and JEV picks the <code>stop</code> reply<br>
     <b>Then</b>, for each agent, <code>A</code> is sent as the next user message, after the question and with <code>reply.question</code> <code>which color</code> and a <code>p</code>; the run ends there with its checks run, and <code>B</code> is never sent</li>
+  <li id="AC-AGENT-18"><strong>AC-AGENT-18</strong> A <code>codex</code> target with no <code>CODEX_API_KEY</code> and no <code>~/.codex/auth.json</code> fails setup with exit 2, naming both. With only the file, the run starts and the file is in its container, readable only by the container user.</li>
   <li id="AC-AGENT-17"><strong>AC-AGENT-17</strong> When JEV picks <code>none of these</code> for an end-of-turn message, the run ends and its checks run, as for a <code>stop</code> reply.</li>
   <li id="AC-AGENT-11"><strong>AC-AGENT-11</strong> For a case without <code>replies</code>, the agent runs as before: Claude Code is not started with <code>--input-format</code>, and no JEV call is made.</li>
   <li id="AC-AGENT-12"><strong>AC-AGENT-12</strong> When Claude Code calls <code>AskUserQuestion</code> with the options Red and Blue and the picked reply's answer is <code>blue</code>, the call's <code>tool_result</code> holds the answer "Blue", and no second JEV call is made.</li>

@@ -37,9 +37,11 @@ var (
 const (
 	claudeT = "claude-code:stub-model"
 	openT   = "opencode:openrouter/qwen3-coder"
+	codexT  = "codex:stub-model"
 	// Fake keys; the stub agents never use them.
 	anthropicKey  = "sk-ant-e2e-0123456789abcdef"
 	openrouterKey = "sk-or-e2e-0123456789abcdef"
+	codexKey      = "sk-codex-e2e-0123456789abcdef"
 )
 
 func TestMain(m *testing.M) {
@@ -74,9 +76,10 @@ const stubDockerfile = `ARG BASE
 FROM $BASE
 COPY stub/stub-agent /usr/local/bin/stub-agent
 COPY stub/recordings /stub/recordings
-RUN rm -f /usr/local/bin/claude /usr/local/bin/opencode \
+RUN rm -f /usr/local/bin/claude /usr/local/bin/opencode /usr/local/bin/codex \
  && ln -s /usr/local/bin/stub-agent /usr/local/bin/claude \
  && ln -s /usr/local/bin/stub-agent /usr/local/bin/opencode \
+ && ln -s /usr/local/bin/stub-agent /usr/local/bin/codex \
  && chmod 755 /usr/local/bin/stub-agent \
  && printf '#!/bin/sh\necho hello from hello-tool\n' > /usr/local/bin/hello-tool \
  && chmod 755 /usr/local/bin/hello-tool
@@ -136,6 +139,7 @@ func env(t *testing.T, judgeURL string) map[string]string {
 		"HOME":                 t.TempDir(),
 		"ANTHROPIC_API_KEY":    anthropicKey,
 		"OPENROUTER_API_KEY":   openrouterKey,
+		"CODEX_API_KEY":        codexKey,
 		"TOUCHSTONE_JUDGE_URL": judgeURL,
 	}
 	for _, kv := range os.Environ() {

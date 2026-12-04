@@ -5,12 +5,12 @@ description: Write a touchstone eval suite (touchstone.yaml and fixture folders)
 
 # Write touchstone evals
 
-touchstone runs each case of a suite on real coding agents (Claude Code, OpenCode) and real models, each run in its own Docker container, and checks the outcome. You write the suite. The author decides when it runs, because every run costs model money.
+touchstone runs each case of a suite on real coding agents (Claude Code, OpenCode, Codex) and real models, each run in its own Docker container, and checks the outcome. You write the suite. The author decides when it runs, because every run costs model money.
 
 ## Steps
 
 1. **Find what to test.** A skill is a folder with a `SKILL.md`; its name is the `name:` in the front matter. An MCP server is started by a command (stdio) or reached by a URL. Read the skill or the server's code and docs to learn its main behaviors. If it is unclear which skill or server to test, ask.
-2. **Pick targets.** A target is `agent:model`; agents are `claude-code` and `opencode` (opencode models are `provider/model`, e.g. `openrouter/qwen/qwen3-coder`). If the author named none, propose `claude-code:claude-sonnet-5-5`, write the suite with it, and ask the author to confirm or change `targets`.
+2. **Pick targets.** A target is `agent:model`; agents are `claude-code`, `opencode`, and `codex` (opencode models are `provider/model`, e.g. `openrouter/qwen/qwen3-coder`). If the author named none, propose `claude-code:claude-sonnet-5-5`, write the suite with it, and ask the author to confirm or change `targets`.
 3. **Write the suite.** Put `touchstone.yaml` at the root of the author's repo and fixture folders under `evals/fixtures/<name>/`. Follow the rules and format below.
 4. **Validate.** Run `touchstone validate` and fix every error it lists, until it prints `ok`.
 5. **Ask before running.** Unless the author's request already asked you to run the eval, ask: "Run the eval now? It starts real model runs and costs money." Then stop and wait.
@@ -88,7 +88,7 @@ A case with `replies` keeps the conversation going. For each question the agent 
 - Write each `question` as a short description of the kind of question ("which storage to use"), not a quote. Keep the descriptions distinct from one another.
 - For a multiple-choice question (Claude Code's ask tool), the `answer` is the option label, or any text that says which option; the decision model maps it to an option. A question no reply fits gets the option marked "(Recommended)", else the first option.
 - Take the kinds of questions from the skill's instructions, one reply for each question the case should answer. A reply may answer several questions in a run; a run sends at most 20 replies.
-- OpenCode answers only questions the agent asks at the end of a turn, in plain text.
+- OpenCode and Codex answer only questions the agent asks at the end of a turn, in plain text.
 
 Write a rubric as one statement that is true or false: "The answer gives the temperature in °C", not "Is the answer good?".
 

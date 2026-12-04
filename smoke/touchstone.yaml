@@ -7,6 +7,7 @@ mcp:
 targets:
   - claude-code:claude-haiku-5-5
   - opencode:openrouter/anthropic/claude-haiku-5.5
+  - codex:gpt-5.5
 runs: 1
 cases:
   - id: skill

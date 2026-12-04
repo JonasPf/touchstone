@@ -28,7 +28,7 @@ var openCode = &Agent{
  && rm /tmp/opencode.tar.gz
 `,
 	skillsDir: ".config/opencode/skills",
-	config: func(servers []suite.MCPServer, lookup func(string) string) (string, any) {
+	config: func(servers []suite.MCPServer, lookup func(string) string) (string, []byte) {
 		mcp := map[string]any{}
 		for _, s := range servers {
 			if s.URL != "" {
@@ -37,9 +37,9 @@ var openCode = &Agent{
 				mcp[s.Name] = map[string]any{"type": "local", "command": s.Command, "environment": expandAll(s.Env, lookup)}
 			}
 		}
-		return ".config/opencode/opencode.json", map[string]any{
+		return ".config/opencode/opencode.json", jsonConfig(map[string]any{
 			"$schema": "https://opencode.ai/config.json", "update": "disable", "share": "disabled",
-			"mcp": map[string]any{"servers": mcp}}
+			"mcp": map[string]any{"servers": mcp}})
 	},
 	command: func(model, prompt string, s *suite.Suite, replies bool) []string {
 		return []string{"sh", "-c", openCodeRun, "opencode-run", model, prompt, strconv.Itoa(len(s.MCP)), strconv.FormatBool(replies)}

@@ -9,7 +9,7 @@
 </head>
 <body>
 <h1>touchstone</h1>
-<p>touchstone is a command-line tool that tests skills and MCP servers with real coding agents (Claude Code, OpenCode) and real models. Authors write test cases once and run them on every agent and model they care about, locally or in CI.</p>
+<p>touchstone is a command-line tool that tests skills and MCP servers with real coding agents (Claude Code, OpenCode, Codex) and real models. Authors write test cases once and run them on every agent and model they care about, locally or in CI.</p>
 <p>The repo holds a second, separate product: the <a href="features/eval-skill.html"><code>touchstone</code> skill</a> in <code>skill/</code>, which writes suites for authors. It uses touchstone only through its commands, the suite format, and <code>results.json</code> (see <a href="adr/0006-skill-separate-product.html">ADR 0006</a>).</p>
 
 <h2>Goals</h2>
@@ -29,7 +29,7 @@
   <li>Ranking agents or models against each other.</li>
   <li>Hosted or multi-user service.</li>
   <li>Storing history across evals.</li>
-  <li>Agents other than Claude Code and OpenCode 2. OpenCode 1 is not supported.</li>
+  <li>Agents other than Claude Code, OpenCode 2, and Codex. OpenCode 1 is not supported.</li>
   <li>Windows hosts. Supported hosts: macOS and Linux with Docker.</li>
 </ul>
 <p>Ideas for later: <a href="future.html">future.html</a>.</p>
@@ -103,8 +103,8 @@
   <tr><td><code>mise run lint</code></td><td>Lints the code.</td></tr>
   <tr><td><code>mise run test</code></td><td>Runs unit tests.</td></tr>
   <tr><td><code>mise run e2e</code></td><td>Runs e2e tests (needs Docker). Installs the pinned Playwright and its Chromium, and builds the website, first. The first run builds the agent images, which needs network.</td></tr>
-  <tr><td><code>mise run smoke</code></td><td>Runs touchstone's smoke suite with real agents; keys from fnox: <code>CLAUDE_CODE_OAUTH_TOKEN</code> (from <code>claude setup-token</code>) or <code>ANTHROPIC_API_KEY</code> for <code>claude-code</code> targets, <code>OPENROUTER_API_KEY</code> for <code>opencode</code> targets (<code>openrouter/…</code> models) and the judge. Costs money. Not part of <code>check</code>.</td></tr>
-  <tr><td><code>mise run bump-agents</code></td><td>Pins the latest Claude Code (npm) and the latest OpenCode 2 release (GitHub, with its SHA-256 checksums) in <code>internal/agent/versions.go</code>. If a pin changed, runs <code>check</code>, then <code>smoke</code> (costs money). Not part of <code>check</code>.</td></tr>
+  <tr><td><code>mise run smoke</code></td><td>Runs touchstone's smoke suite with real agents; keys from fnox: <code>CLAUDE_CODE_OAUTH_TOKEN</code> (from <code>claude setup-token</code>) or <code>ANTHROPIC_API_KEY</code> for <code>claude-code</code> targets, <code>OPENROUTER_API_KEY</code> for <code>opencode</code> targets (<code>openrouter/…</code> models) and the judge, <code>CODEX_API_KEY</code> for <code>codex</code> targets. Costs money. Not part of <code>check</code>.</td></tr>
+  <tr><td><code>mise run bump-agents</code></td><td>Pins the latest Claude Code and Codex (npm) and the latest OpenCode 2 release (GitHub, with its SHA-256 checksums) in <code>internal/agent/versions.go</code>. If a pin changed, runs <code>check</code>, then <code>smoke</code> (costs money). Not part of <code>check</code>.</td></tr>
   <tr><td><code>mise run spec</code></td><td>Serves <code>./specs</code> at <code>http://localhost:8000</code>. Not part of <code>check</code>.</td></tr>
   <tr><td><code>mise run site:build</code></td><td>Builds the website into <code>bin/site/</code> (see <a href="features/site.html">Website</a>).</td></tr>
   <tr><td><code>mise run site</code></td><td>Builds the website and serves it at <code>http://localhost:8001</code>. Not part of <code>check</code>.</td></tr>

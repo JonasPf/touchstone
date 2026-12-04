@@ -1,0 +1,4 @@
+{"type":"tool_call","id":"item_0","tool":"command_execution","input":{"command":"sed -n '1,200p' /home/agent/.agents/skills/csv-tools/SKILL.md"},"mcp":null,"skill":"csv-tools"}
+{"type":"tool_result","id":"item_0","output":"---\nname: csv-tools\n---\n# CSV tools\nConvert CSV files to JSON.","is_error":false}
+{"type":"message","role":"assistant","text":"Converted data.csv to data.json."}
+{"type":"usage","input_tokens":100,"output_tokens":12}

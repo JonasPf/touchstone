@@ -30,6 +30,9 @@ func TestNewestOpenCode2(t *testing.T) {
 
 func TestLatest(t *testing.T) {
 	mux := http.NewServeMux()
+	mux.HandleFunc("/@openai/codex/latest", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"name":"@openai/codex","version":"0.170.0"}`))
+	})
 	mux.HandleFunc("/@anthropic-ai/claude-code/latest", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"name":"@anthropic-ai/claude-code","version":"2.2.0"}`))
 	})
@@ -43,14 +46,14 @@ func TestLatest(t *testing.T) {
 	defer srv.Close()
 
 	got, err := latest(sources{npm: srv.URL, githubAPI: srv.URL, github: srv.URL})
-	want := pins{ClaudeCode: "2.2.0", OpenCode: "2.10.1", OpenCodeSHA256ARM64: "bbb", OpenCodeSHA256X64: "ccc"}
+	want := pins{ClaudeCode: "2.2.0", Codex: "0.170.0", OpenCode: "2.10.1", OpenCodeSHA256ARM64: "bbb", OpenCodeSHA256X64: "ccc"}
 	if err != nil || got != want {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)
 	}
 }
 
 func TestRender(t *testing.T) {
-	p := pins{ClaudeCode: "2.2.0", OpenCode: "2.10.1", OpenCodeSHA256ARM64: "bbb", OpenCodeSHA256X64: "ccc"}
+	p := pins{ClaudeCode: "2.2.0", Codex: "0.170.0", OpenCode: "2.10.1", OpenCodeSHA256ARM64: "bbb", OpenCodeSHA256X64: "ccc"}
 	src := render(p)
 	formatted, err := format.Source(src)
 	if err != nil || string(formatted) != string(src) {

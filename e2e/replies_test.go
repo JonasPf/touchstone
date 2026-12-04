@@ -143,7 +143,7 @@ cases:
 // "none of these", ends the run; a reply that was not picked is never sent. A case without
 // replies runs as before and makes no JEV call.
 func TestRepliesAtEndOfTurn(t *testing.T) {
-	dir := newSuite(t, header+`targets: [`+claudeT+`, `+openT+`]
+	dir := newSuite(t, header+`targets: [`+claudeT+`, `+openT+`, `+codexT+`]
 runs: 1
 cases:
   - id: stopped
@@ -175,7 +175,7 @@ cases:
 	r := touchstone(t, dir, env(t, fj.srv.URL), "run")
 	wantCode(t, r, 0)
 	res := readResults(t, dir)
-	for _, target := range []string{claudeT, openT} {
+	for _, target := range []string{claudeT, openT, codexT} {
 		for caseID, want := range map[string][]string{
 			"stopped": {"user: say Which color?", "assistant: Which color?", "user: say Done. Want anything else?", "assistant: Done. Want anything else?"},
 			"none":    {"user: say Which color?", "assistant: Which color?", "user: say You chose blue.", "assistant: You chose blue."},
@@ -208,8 +208,8 @@ cases:
 		}
 	}
 	// Per target: stopped makes 2 picks, none makes 2, single makes none.
-	if n := len(fj.choiceRequests()); n != 8 {
-		t.Errorf("JEV choice calls = %d, want 8", n)
+	if n := len(fj.choiceRequests()); n != 12 {
+		t.Errorf("JEV choice calls = %d, want 12", n)
 	}
 	noContainers(t)
 }

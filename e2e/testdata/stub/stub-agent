@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stub agent CLI for touchstone e2e tests, installed as both `claude` and `opencode`.
+"""Stub agent CLI for touchstone e2e tests, installed as `claude`, `opencode`, and `codex`.
 
 It writes events in the format of the agent it poses as. As opencode it also answers the
 `serve`, `mcp list`, and `auth import` commands touchstone's OpenCode adapter uses; the
@@ -34,7 +34,7 @@ import threading
 import time
 
 PROG = os.path.basename(sys.argv[0])
-AGENT = "claude-code" if PROG == "claude" else "opencode"
+AGENT = {"claude": "claude-code", "opencode": "opencode", "codex": "codex"}[PROG]
 HOME = os.path.expanduser("~")
 
 
@@ -49,6 +49,8 @@ def say(text):
     LAST["say"] = text
     if AGENT == "claude-code":
         emit({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": text}]}})
+    elif AGENT == "codex":
+        emit({"type": "item.completed", "item": {"id": "item_say", "type": "agent_message", "text": text}})
     else:
         emit({"type": "text", "part": {"type": "text", "text": text}})
 
@@ -94,6 +96,12 @@ def check_config(skills, servers):
         skills_dir = os.path.join(HOME, ".claude/skills")
         cfg = json.load(open(os.path.join(HOME, ".claude.json")))["mcpServers"]
         stdio = {n: ([c["command"]] + c["args"], c.get("env", {})) for n, c in cfg.items() if c["type"] == "stdio"}
+    elif AGENT == "codex":
+        import tomllib
+        skills_dir = os.path.join(HOME, ".agents/skills")
+        with open(os.path.join(HOME, ".codex/config.toml"), "rb") as f:
+            cfg = tomllib.load(f)["mcp_servers"]
+        stdio = {n: ([c["command"]] + c["args"], c.get("env", {})) for n, c in cfg.items() if "command" in c}
     else:
         skills_dir = os.path.join(HOME, ".config/opencode/skills")
         cfg = opencode_servers()
@@ -208,9 +216,9 @@ def main():
     if AGENT == "claude-code" and "--input-format" in args:
         converse()
         return
-    if AGENT == "opencode" and stat.S_ISFIFO(os.fstat(0).st_mode) | stat.S_ISSOCK(os.fstat(0).st_mode):
-        # The real opencode run reads a piped stdin as part of the message and waits for its end.
-        fail("opencode run was started with a piped stdin, which it would wait on")
+    if AGENT != "claude-code" and stat.S_ISFIFO(os.fstat(0).st_mode) | stat.S_ISSOCK(os.fstat(0).st_mode):
+        # The real opencode run and codex exec read a piped stdin as part of the message and wait for its end.
+        fail(PROG + " was started with a piped stdin, which it would wait on")
     run_script(args[-1])
 
 

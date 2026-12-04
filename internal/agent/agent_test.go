@@ -273,3 +273,26 @@ func TestOpenCodeDialog(t *testing.T) {
 		t.Errorf("reply = %q", got)
 	}
 }
+
+func TestCodexDialog(t *testing.T) {
+	d := Get("codex").NewDialog()
+	d.Read([]byte(`{"type":"item.completed","item":{"id":"i0","type":"agent_message","text":"Which color?"}}`))
+	if s := d.Read([]byte(codexTurnEnd)); !s.TurnEnd || s.Text != "Which color?" {
+		t.Errorf("turn end = %+v", s)
+	}
+	if s := d.Read([]byte(codexTurnEnd)); s.Text != "" {
+		t.Errorf("text carried into the next turn: %+v", s)
+	}
+	if s := d.Read([]byte(`{"type":"turn.failed","error":{"message":"boom"}}`)); !s.TurnEnd || !s.Failed {
+		t.Errorf("turn.failed = %+v", s)
+	}
+}
+
+func TestCodexTurnFailed(t *testing.T) {
+	out := `{"type":"error","message":"unknown model"}
+{"type":"turn.failed","error":{"message":"unknown model"}}
+`
+	if _, agentErr := Get("codex").Transcript("p", []byte(out), testSuite); agentErr != "unknown model" {
+		t.Errorf("agentErr = %q", agentErr)
+	}
+}

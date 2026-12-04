@@ -18,6 +18,12 @@ value = "CLAUDE_CODE_OAUTH_TOKEN"
 description = "Anthropic API key (billed per token)"
 if_missing = "ignore"
 
+# codex smoke targets: touchstone passes CODEX_API_KEY, and stops before any run if it
+# is not set and ~/.codex/auth.json doesn't exist.
+[secrets.CODEX_API_KEY]
+description = "OpenAI API key for Codex (billed per token)"
+if_missing = "ignore"
+
 [secrets.OPENROUTER_API_KEY]
 description = "opencode smoke targets (openrouter/... models) and the judge for rubric checks"
 if_missing = "error"

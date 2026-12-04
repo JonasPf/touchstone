@@ -12,7 +12,7 @@ import (
 )
 
 // checksSuite runs on both agents. Each case lists checks with the result they must have.
-const checksSuite = header + `targets: [claude-code:stub-model, opencode:openrouter/qwen3-coder]
+const checksSuite = header + `targets: [claude-code:stub-model, opencode:openrouter/qwen3-coder, codex:stub-model]
 runs: 1
 min_passes: 1
 cases:
@@ -84,7 +84,7 @@ func TestChecks(t *testing.T) {
 	r := touchstone(t, dir, env(t, ""), "run")
 	wantCode(t, r, 1)
 	res := readResults(t, dir)
-	for _, target := range []string{claudeT, openT} {
+	for _, target := range []string{claudeT, openT, codexT} {
 		agent, _, _ := strings.Cut(target, ":")
 		for caseID, want := range wantChecks {
 			run := cellOf(t, res, caseID, target).Results[0]
@@ -234,6 +234,26 @@ cases:
 	contains(t, log, `"--model", "openrouter/qwen3-coder"`, "agent.log")
 }
 
+// AC-AGENT-18: a codex target whose only auth is ~/.codex/auth.json runs with the file in
+// its container, readable only by the container user.
+func TestCodexStoredLogin(t *testing.T) {
+	dir := newSuite(t, header+`targets: [`+codexT+`]
+runs: 1
+cases:
+  - id: one
+    prompt: say hi
+    checks:
+      - command: grep -q from-codex-login ~/.codex/auth.json
+      - command: test "$(stat -c %a ~/.codex/auth.json)" = 600
+`)
+	e := env(t, "")
+	delete(e, "CODEX_API_KEY")
+	writeFile(t, filepath.Join(e["HOME"], ".codex", "auth.json"), `{"OPENAI_API_KEY":"sk-from-codex-login"}`, 0o600)
+	wantCode(t, touchstone(t, dir, e, "run"), 0)
+	log := readFile(t, filepath.Join(runDir(t, dir, "one", codexT, 1), "agent.log"))
+	contains(t, log, `stub argv: ["codex", "exec", "--json", "--model", "stub-model"`, "agent.log")
+}
+
 // AC-AGENT-5, AC-SANDBOX-8: on each agent, the suite's skills and MCP servers are installed;
 // npx and uvx stdio servers start (the stub image layer adds neither); a run that changes
 // nothing has an empty diff.
@@ -248,7 +268,7 @@ mcp:
     url: https://example.com/mcp
     headers: {Authorization: "Bearer ${REMOTE_TOKEN}"}
 dockerfile: Dockerfile
-targets: [claude-code:stub-model, opencode:openrouter/qwen3-coder]
+targets: [claude-code:stub-model, opencode:openrouter/qwen3-coder, codex:stub-model]
 runs: 1
 cases:
   - id: config
@@ -261,7 +281,7 @@ cases:
 	e["REMOTE_TOKEN"] = "remote-token-value"
 	r := touchstone(t, dir, e, "run")
 	wantCode(t, r, 0)
-	for _, target := range []string{claudeT, openT} {
+	for _, target := range []string{claudeT, openT, codexT} {
 		rd := runDir(t, dir, "config", target, 1)
 		contains(t, readFile(t, filepath.Join(rd, "transcript.jsonl")), "config ok: skills csv-tools; mcp memory=", "transcript")
 		if diff := readFile(t, filepath.Join(rd, "diff.patch")); diff != "" {

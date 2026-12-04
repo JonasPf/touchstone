@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"0199a213-81c0-7800-8aa1-bbab2a035a53"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"Let me check the forecast."}}
+{"type":"item.started","item":{"id":"item_1","type":"mcp_tool_call","server":"weather","tool":"forecast","arguments":{"city":"Oslo"},"result":null,"error":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"mcp_tool_call","server":"weather","tool":"forecast","arguments":{"city":"Oslo"},"result":{"content":[{"type":"text","text":"{\"temp_c\": 5, \"sky\": \"overcast\"}"}],"structured_content":null},"error":null,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"It's 5°C and overcast in Oslo."}}
+{"type":"turn.completed","usage":{"input_tokens":1200,"cached_input_tokens":800,"output_tokens":45,"reasoning_output_tokens":10}}

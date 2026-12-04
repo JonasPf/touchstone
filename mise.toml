@@ -59,7 +59,7 @@ run = [
 ]
 
 [tasks.bump-agents]
-description = "Pin the latest Claude Code and OpenCode 2; if a pin changed, run check and smoke (costs money)"
+description = "Pin the latest Claude Code, OpenCode 2, and Codex; if a pin changed, run check and smoke (costs money)"
 run = "go run ./tools/bump-agents"
 
 [tasks.check]

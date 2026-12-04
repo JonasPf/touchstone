@@ -32,16 +32,16 @@ type Agent struct {
 	LoginFile   string   // a file copied into the same place in the container home
 	loginExport []string // a host command that prints it; ImportCommand reads it in the container
 	loginImport []string
-	install     string // Dockerfile lines that install the pinned CLI
-	skillsDir   string // user-level skills folder, relative to the home folder
-	config      func(servers []suite.MCPServer, lookup func(string) string) (string, any)
+	install     string                                                                       // Dockerfile lines that install the pinned CLI
+	skillsDir   string                                                                       // user-level skills folder, relative to the home folder
+	config      func(servers []suite.MCPServer, lookup func(string) string) (string, []byte) // config file path in the home folder, and its content
 	command     func(model, prompt string, s *suite.Suite, replies bool) []string
 	dialog      func() Dialog
 	parse       func(out []byte, m mapper) ([]transcript.Event, string)
 }
 
 // All lists the supported agents.
-var All = []*Agent{claudeCode, openCode}
+var All = []*Agent{claudeCode, openCode, codex}
 
 // Names returns the names of all agents.
 func Names() []string {
@@ -114,15 +114,18 @@ func (a *Agent) HomeFiles(s *suite.Suite, lookup func(string) string) ([]docker.
 		}
 		files = append(files, fs...)
 	}
-	name, cfg := a.config(s.MCP, lookup)
+	name, data := a.config(s.MCP, lookup)
+	return append(files, docker.File{Path: name, Mode: 0o600, Data: data}), nil
+}
+
+// jsonConfig returns the config file content for a JSON config.
+func jsonConfig(cfg any) []byte {
 	var data bytes.Buffer
 	enc := json.NewEncoder(&data)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(cfg); err != nil {
-		return nil, err
-	}
-	return append(files, docker.File{Path: name, Mode: 0o600, Data: data.Bytes()}), nil
+	_ = enc.Encode(cfg) // maps of strings and slices always encode
+	return data.Bytes()
 }
 
 // mapper maps native tool calls to MCP servers and skills of the suite.

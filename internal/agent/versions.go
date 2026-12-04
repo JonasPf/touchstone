@@ -7,6 +7,7 @@ package agent
 const (
 	claudeCodeVersion = "2.1.323"
 	openCodeVersion   = "2.3.0"
+	codexVersion      = "0.169.0"
 
 	// SHA-256 checksums of OpenCode's Linux release archives.
 	openCodeSHA256ARM64 = "3207fb5cdec448d479242c0f1a14f4f7bdfcad3a79209b5eb8f9003725e93711"

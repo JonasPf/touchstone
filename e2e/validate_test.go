@@ -165,6 +165,20 @@ func TestOpenCodeNoStoredLogins(t *testing.T) {
 	assertNothingStarted(t, dir, r)
 }
 
+// AC-AGENT-18: a codex target with no CODEX_API_KEY and no ~/.codex/auth.json fails setup
+// with exit 2, naming both.
+func TestCodexNoAuth(t *testing.T) {
+	dir := newSuite(t, header+strings.Replace(oneCase, "claude-code:stub-model", codexT, 1))
+	e := env(t, "")
+	delete(e, "CODEX_API_KEY")
+	r := touchstone(t, dir, e, "run")
+	wantCode(t, r, 2)
+	for _, name := range []string{"CODEX_API_KEY", ".codex/auth.json"} {
+		contains(t, r.stderr, name, "stderr")
+	}
+	assertNothingStarted(t, dir, r)
+}
+
 // AC-RUN-4: when Docker is not reachable, touchstone exits 2 with a message saying so.
 func TestDockerUnreachable(t *testing.T) {
 	dir := newSuite(t, header+oneCase)

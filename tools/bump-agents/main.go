@@ -1,4 +1,4 @@
-// Command bump-agents pins the latest Claude Code and OpenCode 2 releases in
+// Command bump-agents pins the latest Claude Code, Codex, and OpenCode 2 releases in
 // internal/agent/versions.go. If a pin changed, it runs mise run check and mise run smoke.
 // Run it from the repo root with `mise run bump-agents`.
 package main
@@ -26,6 +26,7 @@ const (
 
 type pins struct {
 	ClaudeCode          string
+	Codex               string
 	OpenCode            string
 	OpenCodeSHA256ARM64 string
 	OpenCodeSHA256X64   string
@@ -49,14 +50,14 @@ func main() {
 		fail(err)
 	}
 	was := parsePins(old)
-	if was.ClaudeCode == p.ClaudeCode && was.OpenCode == p.OpenCode {
-		fmt.Printf("Already the latest: Claude Code %s, OpenCode %s. Nothing to do.\n", p.ClaudeCode, p.OpenCode)
+	if was.ClaudeCode == p.ClaudeCode && was.Codex == p.Codex && was.OpenCode == p.OpenCode {
+		fmt.Printf("Already the latest: Claude Code %s, Codex %s, OpenCode %s. Nothing to do.\n", p.ClaudeCode, p.Codex, p.OpenCode)
 		return
 	}
 	if err := os.WriteFile(versionsFile, render(p), 0o644); err != nil {
 		fail(err)
 	}
-	fmt.Printf("Pinned Claude Code %s → %s, OpenCode %s → %s in %s.\n", was.ClaudeCode, p.ClaudeCode, was.OpenCode, p.OpenCode, versionsFile)
+	fmt.Printf("Pinned Claude Code %s → %s, Codex %s → %s, OpenCode %s → %s in %s.\n", was.ClaudeCode, p.ClaudeCode, was.Codex, p.Codex, was.OpenCode, p.OpenCode, versionsFile)
 	for _, task := range []string{"check", "smoke"} {
 		fmt.Printf("\nRunning mise run %s…\n", task)
 		cmd := exec.Command("mise", "run", task)
@@ -73,7 +74,7 @@ func fail(err error) {
 	os.Exit(1)
 }
 
-// latest looks up the newest Claude Code on npm and the newest OpenCode 2 on GitHub,
+// latest looks up the newest Claude Code and Codex on npm and the newest OpenCode 2 on GitHub,
 // with the checksums of OpenCode's Linux archives.
 func latest(src sources) (pins, error) {
 	var p pins
@@ -81,6 +82,12 @@ func latest(src sources) (pins, error) {
 		Version string `json:"version"`
 	}
 	if err := getJSON(src.npm+"/@anthropic-ai/claude-code/latest", &npm); err != nil {
+		return p, err
+	}
+	var codexNPM struct {
+		Version string `json:"version"`
+	}
+	if err := getJSON(src.npm+"/@openai/codex/latest", &codexNPM); err != nil {
 		return p, err
 	}
 	var rels []release
@@ -95,7 +102,7 @@ func latest(src sources) (pins, error) {
 	if err != nil {
 		return p, err
 	}
-	p = pins{ClaudeCode: npm.Version, OpenCode: oc}
+	p = pins{ClaudeCode: npm.Version, Codex: codexNPM.Version, OpenCode: oc}
 	for line := range strings.SplitSeq(string(sums), "\n") {
 		switch f := strings.Fields(line); {
 		case len(f) == 2 && f[1] == openCodeARM64:
@@ -104,7 +111,7 @@ func latest(src sources) (pins, error) {
 			p.OpenCodeSHA256X64 = f[0]
 		}
 	}
-	if p.ClaudeCode == "" || p.OpenCodeSHA256ARM64 == "" || p.OpenCodeSHA256X64 == "" {
+	if p.ClaudeCode == "" || p.Codex == "" || p.OpenCodeSHA256ARM64 == "" || p.OpenCodeSHA256X64 == "" {
 		return p, fmt.Errorf("incomplete lookup: %+v", p)
 	}
 	return p, nil
@@ -165,12 +172,13 @@ package agent
 const (
 	claudeCodeVersion = %q
 	openCodeVersion   = %q
+	codexVersion      = %q
 
 	// SHA-256 checksums of OpenCode's Linux release archives.
 	openCodeSHA256ARM64 = %q
 	openCodeSHA256X64   = %q
 )
-`, p.ClaudeCode, p.OpenCode, p.OpenCodeSHA256ARM64, p.OpenCodeSHA256X64)
+`, p.ClaudeCode, p.OpenCode, p.Codex, p.OpenCodeSHA256ARM64, p.OpenCodeSHA256X64)
 }
 
 var constLine = regexp.MustCompile(`(?m)^\s*(\w+)\s*=\s*"([^"]*)"`)
@@ -182,6 +190,8 @@ func parsePins(src []byte) pins {
 		switch m[1] {
 		case "claudeCodeVersion":
 			p.ClaudeCode = m[2]
+		case "codexVersion":
+			p.Codex = m[2]
 		case "openCodeVersion":
 			p.OpenCode = m[2]
 		case "openCodeSHA256ARM64":
