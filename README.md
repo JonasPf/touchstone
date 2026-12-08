@@ -2,8 +2,8 @@
 
 Test skills and MCP servers with real coding agents (Claude Code, OpenCode, Codex) and real models, locally or in CI.
 
-- **Docs:** [`<owner>.github.io/touchstone`](https://<owner>.github.io/touchstone/) — install, getting started, writing cases, CI, and the `touchstone` skill.
-- **Download:** [GitHub releases](https://github.com/<owner>/touchstone/releases) for macOS and Linux.
+- **Docs:** [`jonaspf.github.io/touchstone`](https://jonaspf.github.io/touchstone/) — install, getting started, writing cases, CI, and the `touchstone` skill.
+- **Download:** [GitHub releases](https://github.com/JonasPf/touchstone/releases) for macOS and Linux.
 - **License:** [MIT](LICENSE).
 
 ## Specification

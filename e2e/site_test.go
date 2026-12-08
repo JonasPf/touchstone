@@ -164,6 +164,21 @@ func TestSiteCIVerifiesChecksum(t *testing.T) {
 	}
 }
 
+var githubURL = regexp.MustCompile(`(?:https://)?github\.com/[^\s"'<>]*`)
+
+// AC-SITE-11: every GitHub link and download URL names the repo, not a placeholder.
+func TestSiteGitHubRepo(t *testing.T) {
+	const repo = "github.com/JonasPf/touchstone"
+	for p, body := range sitePages(t) {
+		for _, u := range githubURL.FindAllString(html.UnescapeString(body), -1) {
+			rest, ok := strings.CutPrefix(strings.TrimPrefix(u, "https://"), repo)
+			if !ok || (rest != "" && rest[0] != '/') {
+				t.Errorf("%s: %q does not name %s", p, u, repo)
+			}
+		}
+	}
+}
+
 // suiteExample marks a touchstone.yaml example on the site: <pre class="suite">.
 var suiteExample = regexp.MustCompile(`(?s)<pre class="suite">(.*?)</pre>`)
 

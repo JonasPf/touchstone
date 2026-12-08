@@ -13,7 +13,7 @@
   <nav>
     <a href="getting-started.html">Getting started</a>
     <a href="../spec/index.html">Spec</a>
-    <a href="https://github.com/&lt;owner&gt;/touchstone">GitHub</a>
+    <a href="https://github.com/JonasPf/touchstone">GitHub</a>
   </nav>
 </header>
 <nav class="guides" aria-label="Guides">
@@ -44,7 +44,7 @@ jobs:
         env:
           VERSION: v1.2.0
         run: |
-          base=https://github.com/&lt;owner&gt;/touchstone/releases/download/$VERSION
+          base=https://github.com/JonasPf/touchstone/releases/download/$VERSION
           curl -fsSLO "$base/touchstone_linux_amd64.tar.gz"
           curl -fsSLO "$base/checksums.txt"
           grep ' touchstone_linux_amd64.tar.gz$' checksums.txt | sha256sum --check --strict
@@ -100,8 +100,8 @@ jobs:
 <footer class="site">
   <span>MIT license</span>
   <a href="../spec/index.html">Spec</a>
-  <a href="https://github.com/&lt;owner&gt;/touchstone">GitHub</a>
-  <a href="https://github.com/&lt;owner&gt;/touchstone/releases">Releases</a>
+  <a href="https://github.com/JonasPf/touchstone">GitHub</a>
+  <a href="https://github.com/JonasPf/touchstone/releases">Releases</a>
 </footer>
 </div>
 </body>
