@@ -49,7 +49,11 @@
   <li>If an agent version changed since the last release, run <code>mise run smoke</code> (see <a href="../index.html#quality">Quality requirements</a>).</li>
   <li>Push a tag, e.g. <code>git tag v1.2.0 &amp;&amp; git push origin v1.2.0</code>.</li>
 </ol>
-<p>One-time repo setup: Settings → Pages → Source: GitHub Actions.</p>
+<p>One-time repo setup:</p>
+<ul>
+  <li>Settings → Pages → Source: GitHub Actions.</li>
+  <li>Settings → Environments → <code>github-pages</code> → Deployment branches and tags: add the tag rule <code>v*</code>. Without it, Pages rejects the deploy, because the workflow runs on a tag and the environment allows only <code>main</code>.</li>
+</ul>
 
 <h2>Acceptance criteria</h2>
 <p>E2E tests check these on a GoReleaser snapshot build, which runs the release config without publishing.</p>
