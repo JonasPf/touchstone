@@ -12,7 +12,7 @@
 <p>A static website on GitHub Pages holds a landing page, six guides, and this spec as the reference (see <a href="../adr/0008-website-plain-html.html">ADR 0008</a>).</p>
 
 <h2>Pages</h2>
-<p>URL: <code>https://&lt;owner&gt;.github.io/touchstone/</code></p>
+<p>URL: <code>https://jonaspf.github.io/touchstone/</code>. Repo: <code>https://github.com/JonasPf/touchstone</code>.</p>
 <table>
   <tr><th>Path</th><th>Page</th></tr>
   <tr><td><code>/</code></td><td>Landing page. Mock: <a href="../ui/landing.html">ui/landing.html</a>.</td></tr>
@@ -141,6 +141,7 @@
   <li id="AC-SITE-8"><strong>AC-SITE-8</strong> On the landing page and in Getting started, exactly one install line shows at a time with JavaScript, and choosing another tab shows that tab's line. With JavaScript off, all four lines show.</li>
   <li id="AC-SITE-9"><strong>AC-SITE-9</strong> Getting started has a Prerequisites section before its install step, and links to the Authentication guide and to the touchstone skill guide.</li>
   <li id="AC-SITE-10"><strong>AC-SITE-10</strong> The Running in CI guide's install step downloads the archive and <code>checksums.txt</code> of one release, verifies the archive with <code>sha256sum --check</code> before extracting it, and never pipes a download into <code>tar</code>.</li>
+  <li id="AC-SITE-11"><strong>AC-SITE-11</strong> Every GitHub link and download URL on the site names the repo <code>github.com/JonasPf/touchstone</code>.</li>
 </ul>
 </body>
 </html>
