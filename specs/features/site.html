@@ -121,7 +121,8 @@
 <ul>
   <li>Source: <code>site/</code>, hand-written HTML and one CSS file. No site generator.</li>
   <li><code>mise run site:build</code> copies <code>site/</code> into <code>bin/site/</code> and <code>specs/</code> into <code>bin/site/spec/</code>.</li>
-  <li>Only the <a href="release.html#workflow">release workflow</a> deploys the site, so it matches the latest release.</li>
+  <li>The <a href="release.html#workflow">release workflow</a> deploys the site after each release, so it matches the latest release.</li>
+  <li>To ship a site fix between releases, run the pages workflow by hand on <code>main</code>: <code>gh workflow run pages</code>. It builds and deploys the site without running <code>check</code>. The site then shows <code>main</code>, which may describe changes not yet released. The <code>github-pages</code> environment rejects a run on any other branch.</li>
   <li>All links are relative, so the site works under <code>/touchstone/</code> and from <code>mise run site</code>.</li>
   <li>Pages load nothing from other hosts: no CDN, web fonts, or analytics.</li>
   <li>Light and dark mode follow the OS setting.</li>
