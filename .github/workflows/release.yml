@@ -38,19 +38,8 @@ jobs:
 
   pages:
     needs: release
-    runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: jdx/mise-action@v3
-      - run: mise run site:build
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: bin/site
-      - id: deploy
-        uses: actions/deploy-pages@v4
+    uses: ./.github/workflows/pages.yml
