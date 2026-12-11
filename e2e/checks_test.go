@@ -24,6 +24,15 @@ cases:
       - mcp_called: weather               # true
       - skill_loaded: csv-tools           # false
       - skill_not_loaded: csv-tools       # true
+  - id: forecast-input
+    prompt: replay weather-forecast
+    checks:
+      - mcp_called: {tool: weather.forecast, input: {city: Oslo}}           # true
+      - mcp_called: {tool: weather.forecast, input: {city: Oslo, days: 1}}  # true
+      - mcp_called: {tool: weather.forecast, input: {city: Bergen}}         # false
+      - mcp_called: {tool: weather.forecast, input: {days: "1"}}            # false
+      - mcp_not_called: {tool: weather.forecast, input: {city: Oslo}}       # false
+      - mcp_not_called: {tool: weather.forecast, input: {city: Bergen}}     # true
   - id: alerts
     prompt: replay weather-alerts
     checks:
@@ -67,6 +76,7 @@ cases:
 // wantChecks holds the expected result of each check, per case, in order.
 var wantChecks = map[string][]bool{
 	"forecast":        {true, false, true, false, true},
+	"forecast-input":  {true, true, false, false, false, true},
 	"alerts":          {false, true, true, false},
 	"skill-load":      {true, false},
 	"skill-read":      {true},
@@ -76,7 +86,7 @@ var wantChecks = map[string][]bool{
 	"slow-check":      {false},
 }
 
-// AC-CHECK-1, AC-CHECK-2, AC-CHECK-3, AC-CHECK-4, AC-CHECK-5, AC-CHECK-6, AC-SUITE-8,
+// AC-CHECK-1, AC-CHECK-2, AC-CHECK-3, AC-CHECK-4, AC-CHECK-5, AC-CHECK-6, AC-CHECK-12, AC-SUITE-8,
 // AC-AGENT-6, AC-AGENT-7, AC-AGENT-8, AC-RESULT-5, AC-RESULT-6:
 // every check type on recorded transcripts of both agents.
 func TestChecks(t *testing.T) {
@@ -119,6 +129,9 @@ func TestChecks(t *testing.T) {
 		run := cellOf(t, res, "files", target).Results[0]
 		if run.Checks[0].ExitCode == nil || *run.Checks[0].ExitCode != 0 || run.Checks[1].ExitCode == nil || *run.Checks[1].ExitCode != 1 {
 			t.Errorf("command exit codes missing: %+v", run.Checks)
+		}
+		if fi := cellOf(t, res, "forecast-input", target).Results[0]; fi.Reason != `mcp_called: weather.forecast {"city":"Bergen"}` {
+			t.Errorf("forecast-input reason = %q", fi.Reason)
 		}
 		fc := cellOf(t, res, "forecast", target).Results[0]
 		if fc.InputTokens == nil || fc.OutputTokens == nil || fc.DurationMS <= 0 {

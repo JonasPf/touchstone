@@ -30,6 +30,7 @@ touchstone runs each case of a suite on real coding agents (Claude Code, OpenCod
 - Each MCP server gets the same pair with `mcp_called` and `mcp_not_called`.
 - Each main behavior gets a regression case that checks the outcome.
 - Use a `command` check when a command can decide (a file exists, has the right content, tests pass). Use a `rubric` only for what a command can't see, such as the wording of the answer.
+- When the arguments of an MCP tool call matter (a filter, an ID, a mode), check them with `mcp_called` and an `input` map, not a `rubric`: the judge never sees tool calls.
 - Write prompts the way a user would; don't name the skill or tool unless users would.
 - Runs are non-interactive: the prompt is the only thing the user says, so a run that reaches a question from the skill ends there. For each case where the skill or server makes the agent ask the user something, add `replies` (see Replies below). A case that tests only that the agent asks needs no `replies`; check the question with a `rubric`.
 
@@ -77,6 +78,7 @@ Checks, each a one-key map:
 | `command: <shell>` | It exits 0, run with `sh -c` in the workspace after the agent stops (60 s limit). |
 | `skill_loaded: <skill>` / `skill_not_loaded: <skill>` | The agent loaded / did not load the skill. |
 | `mcp_called: <server>[.<tool>]` / `mcp_not_called: ...` | The agent called / did not call that tool, or any tool of the server. |
+| `mcp_called: {tool: <server>.<tool>, input: {status: open}}` / `mcp_not_called: {...}` | Some call / no call to that tool has these arguments. Arguments not listed are ignored; values compare as JSON, so `1` does not match `"1"`. |
 | `rubric: <statement>` | The judge decides the statement is true of the final answer and workspace diff. Needs `OPENROUTER_API_KEY`. |
 
 ## Replies

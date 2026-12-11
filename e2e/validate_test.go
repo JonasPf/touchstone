@@ -200,3 +200,26 @@ func assertNothingStarted(t *testing.T, dir string, r result) {
 	}
 	noContainers(t)
 }
+
+// AC-CHECK-13: a map-form MCP check with missing, empty, or unknown fields fails validation.
+func TestBadMCPCheckInput(t *testing.T) {
+	dir := newSuite(t, header+`targets: [claude-code:stub-model]
+cases:
+  - id: one
+    prompt: say hi
+    checks:
+      - mcp_called: {input: {city: Oslo}}
+      - mcp_not_called: {tool: weather.forecast}
+      - mcp_called: {tool: weather, input: {city: Oslo}}
+      - mcp_called: {tool: weather.forecast, input: {}}
+      - mcp_called: {tool: weather.forecast, input: {city: Oslo}, args: x}
+`)
+	r := touchstone(t, dir, env(t, ""), "validate")
+	wantCode(t, r, 2)
+	contains(t, r.stderr, `touchstone.yaml:11: check is missing required field "tool"`, "stderr")
+	contains(t, r.stderr, `touchstone.yaml:12: check is missing required field "input"`, "stderr")
+	contains(t, r.stderr, `touchstone.yaml:13: tool must be "<server>.<tool>"`, "stderr")
+	contains(t, r.stderr, `touchstone.yaml:14: input must have at least one key`, "stderr")
+	contains(t, r.stderr, `touchstone.yaml:15: unknown field "args" in mcp_called`, "stderr")
+	noContainers(t)
+}

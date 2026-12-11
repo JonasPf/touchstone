@@ -4,6 +4,7 @@ package transcript
 import (
 	"bytes"
 	"encoding/json"
+	"strconv"
 )
 
 // Event types.
@@ -141,11 +142,71 @@ func SkillLoaded(events []Event, name string) bool {
 }
 
 // MCPCalled reports whether any tool call hit server, and tool if tool is not "".
-func MCPCalled(events []Event, server, tool string) bool {
+func MCPCalled(events []Event, server, tool string, input map[string]any) bool {
 	for _, e := range events {
-		if e.Type == ToolCall && e.MCP != nil && e.MCP.Server == server && (tool == "" || e.MCP.Tool == tool) {
+		if e.Type == ToolCall && e.MCP != nil && e.MCP.Server == server && (tool == "" || e.MCP.Tool == tool) &&
+			hasInput(e.Input, input) {
 			return true
 		}
 	}
 	return false
+}
+
+// hasInput reports whether the call's raw JSON input has every key of want with an equal
+// JSON value. want holds JSON decoded with UseNumber (json.Number, []any, map[string]any).
+func hasInput(raw json.RawMessage, want map[string]any) bool {
+	if len(want) == 0 {
+		return true
+	}
+	var got map[string]any
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	if d.Decode(&got) != nil {
+		return false
+	}
+	return jsonEqual(want, got, true)
+}
+
+// jsonEqual compares decoded JSON values. Whole numbers compare exactly, so long IDs don't
+// round; other numbers compare as float64. With subset, b may have keys that a lacks.
+func jsonEqual(a, b any, subset bool) bool {
+	switch a := a.(type) {
+	case json.Number:
+		b, ok := b.(json.Number)
+		if !ok {
+			return false
+		}
+		x, errX := strconv.ParseInt(string(a), 10, 64)
+		y, errY := strconv.ParseInt(string(b), 10, 64)
+		if errX == nil && errY == nil {
+			return x == y
+		}
+		f, errF := a.Float64()
+		g, errG := b.Float64()
+		return errF == nil && errG == nil && f == g
+	case map[string]any:
+		b, ok := b.(map[string]any)
+		if !ok || !subset && len(a) != len(b) {
+			return false
+		}
+		for k, v := range a {
+			if w, ok := b[k]; !ok || !jsonEqual(v, w, false) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		b, ok := b.([]any)
+		if !ok || len(a) != len(b) {
+			return false
+		}
+		for i := range a {
+			if !jsonEqual(a[i], b[i], false) {
+				return false
+			}
+		}
+		return true
+	default: // string, bool, nil
+		return a == b
+	}
 }

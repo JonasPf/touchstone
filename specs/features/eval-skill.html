@@ -38,6 +38,7 @@
   <li>Each main behavior gets a regression case.</li>
   <li>Runs are non-interactive (see <a href="suite.html#replies">Replies</a>). When the skill or server makes the agent ask the user something, the cases that reach the question get <code>replies</code>: one per kind of question, each with a plain-words <code>question</code> description and an <code>answer</code>, plus a <code>stop</code> reply that describes the agent being finished. A case that tests only that the agent asks has no <code>replies</code> and checks the question with a <code>rubric</code>.</li>
   <li>A regression case uses a <code>command</code> check when a command can decide, and a <code>rubric</code> only otherwise.</li>
+  <li>When the arguments of an MCP tool call matter (a filter, an ID, a mode), a regression case checks them with <code>mcp_called</code> and an <code>input</code> map (see <a href="checks.html#mcp-input">Checking arguments</a>).</li>
 </ul>
 
 <h2>Limits</h2>
