@@ -103,8 +103,11 @@ func (c Check) Shown() string {
 	if c.Input == nil {
 		return c.Value
 	}
-	b, _ := json.Marshal(c.Input) // sorts keys
-	return c.Value + " " + string(b)
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b) // sorts keys
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(c.Input)
+	return c.Value + " " + strings.TrimSuffix(b.String(), "\n")
 }
 
 // HasReplies reports whether any case has replies.
@@ -607,8 +610,14 @@ func (p *parser) check(n *yaml.Node) (Check, bool) {
 		p.errf(k, "unknown check %q (checks: %s)", k.Value, strings.Join(checkTypes, ", "))
 		return Check{}, false
 	}
-	if (k.Value == CheckMCPCalled || k.Value == CheckMCPNotCalled) && v.Kind == yaml.MappingNode {
-		return p.mcpInputCheck(k.Value, v)
+	if k.Value == CheckMCPCalled || k.Value == CheckMCPNotCalled {
+		switch v.Kind {
+		case yaml.MappingNode:
+			return p.mcpInputCheck(k.Value, v)
+		case yaml.SequenceNode, yaml.AliasNode:
+			p.errf(v, "%s must be a string or a map with \"tool\" and \"input\"", k.Value)
+			return Check{}, false
+		}
 	}
 	val, ok := p.str(v, k.Value)
 	if !ok {
@@ -662,7 +671,7 @@ func (p *parser) mcpInputCheck(typ string, n *yaml.Node) (Check, bool) {
 		return Check{}, false
 	}
 	// Decode through JSON, so values compare as the call's JSON input does.
-	datesAsStrings(in)
+	jsonTags(in)
 	var raw any
 	var b []byte
 	err := in.Decode(&raw)
@@ -670,7 +679,9 @@ func (p *parser) mcpInputCheck(typ string, n *yaml.Node) (Check, bool) {
 		b, err = json.Marshal(raw)
 	}
 	if err == nil {
-		err = json.Unmarshal(b, &c.Input)
+		d := json.NewDecoder(bytes.NewReader(b))
+		d.UseNumber() // keeps long IDs exact
+		err = d.Decode(&c.Input)
 	}
 	if err != nil {
 		p.errf(in, "input must hold only JSON values: %v", err)
@@ -679,13 +690,17 @@ func (p *parser) mcpInputCheck(typ string, n *yaml.Node) (Check, bool) {
 	return c, ok
 }
 
-// datesAsStrings keeps unquoted dates such as 2024-01-01 as strings, since JSON has no dates.
-func datesAsStrings(n *yaml.Node) {
+// jsonTags makes YAML decode as JSON would: map keys and unquoted dates such as 2024-01-01
+// become strings, since JSON has only string keys and no dates.
+func jsonTags(n *yaml.Node) {
 	if n.Tag == "!!timestamp" {
 		n.Tag = "!!str"
 	}
-	for _, c := range n.Content {
-		datesAsStrings(c)
+	for i, c := range n.Content {
+		if n.Kind == yaml.MappingNode && i%2 == 0 && c.Kind == yaml.ScalarNode {
+			c.Tag = "!!str"
+		}
+		jsonTags(c)
 	}
 }
 

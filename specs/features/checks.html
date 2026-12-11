@@ -37,7 +37,9 @@
   <li><code>tool</code>: required. <code>&lt;server&gt;.&lt;tool&gt;</code>; a server alone is an error.</li>
   <li><code>input</code>: required. A map with at least one key.</li>
   <li>A call matches when its input has every key of <code>input</code> with an equal value. Keys of the call that <code>input</code> doesn't name are ignored.</li>
-  <li>Values compare as JSON: <code>1</code> matches <code>1</code> but not <code>"1"</code>, and an unquoted date such as <code>2024-01-01</code> is a string. A nested map or list must equal the call's value as a whole.</li>
+  <li>Values compare as JSON: <code>1</code> matches <code>1</code> and <code>1.0</code> but not <code>"1"</code>. Whole numbers compare exactly, so long IDs don't round.</li>
+  <li>Keys, and unquoted dates such as <code>2024-01-01</code>, are strings.</li>
+  <li>A nested map or list must equal the call's value as a whole.</li>
   <li><code>mcp_called</code> passes when at least one call matches; <code>mcp_not_called</code> passes when none does.</li>
 </ul>
 

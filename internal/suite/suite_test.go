@@ -1,6 +1,7 @@
 package suite
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -208,16 +209,17 @@ cases:
 func TestMCPCheckInput(t *testing.T) {
 	s, errs := load(t, mcpCase+`      - mcp_called:
           tool: weather.forecast
-          input: {city: Oslo, days: 1, opts: {units: c}, since: 2024-01-01}
+          input: {city: Oslo, days: 1, opts: {units: c, 1: open, true: on}, since: 2024-01-01, id: 1234567890123456789, q: "a<b&c"}
       - mcp_not_called: {tool: weather.alerts, input: {region: "1"}}
 `)
 	wantErrs(t, errs)
 	c := s.Cases[0].Checks
-	want := map[string]any{"city": "Oslo", "days": 1.0, "opts": map[string]any{"units": "c"}, "since": "2024-01-01"}
+	want := map[string]any{"city": "Oslo", "days": json.Number("1"), "opts": map[string]any{"units": "c", "1": "open", "true": "on"},
+		"since": "2024-01-01", "id": json.Number("1234567890123456789"), "q": "a<b&c"}
 	if c[0].Value != "weather.forecast" || !reflect.DeepEqual(c[0].Input, want) {
 		t.Errorf("check = %+v", c[0])
 	}
-	if got := c[0].Shown(); got != `weather.forecast {"city":"Oslo","days":1,"opts":{"units":"c"},"since":"2024-01-01"}` {
+	if got := c[0].Shown(); got != `weather.forecast {"city":"Oslo","days":1,"id":1234567890123456789,"opts":{"1":"open","true":"on","units":"c"},"q":"a<b&c","since":"2024-01-01"}` {
 		t.Errorf("Shown = %s", got)
 	}
 	if c[1].Type != CheckMCPNotCalled || c[1].Shown() != `weather.alerts {"region":"1"}` {
@@ -234,6 +236,7 @@ func TestMCPCheckInputErrors(t *testing.T) {
       - mcp_called: {tool: weather.forecast, input: {city: Oslo}, args: x}
       - mcp_called: {tool: nope.forecast, input: {city: Oslo}}
       - skill_loaded: {tool: weather.forecast, input: {city: Oslo}}
+      - mcp_called: [weather.forecast]
 `)
 	wantErrs(t, errs,
 		`check is missing required field "tool"`,
@@ -244,6 +247,7 @@ func TestMCPCheckInputErrors(t *testing.T) {
 		`unknown field "args" in mcp_called`,
 		`mcp_called names MCP server "nope"`,
 		`skill_loaded must be a string`,
+		`mcp_called must be a string or a map with "tool" and "input"`,
 	)
 }
 
