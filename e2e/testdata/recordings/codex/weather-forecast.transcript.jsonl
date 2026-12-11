@@ -1,5 +1,5 @@
 {"type":"message","role":"assistant","text":"Let me check the forecast."}
-{"type":"tool_call","id":"item_1","tool":"weather.forecast","input":{"city":"Oslo"},"mcp":{"server":"weather","tool":"forecast"},"skill":null}
+{"type":"tool_call","id":"item_1","tool":"weather.forecast","input":{"city":"Oslo","days":1},"mcp":{"server":"weather","tool":"forecast"},"skill":null}
 {"type":"tool_result","id":"item_1","output":"{\"temp_c\": 5, \"sky\": \"overcast\"}","is_error":false}
 {"type":"message","role":"assistant","text":"It's 5°C and overcast in Oslo."}
 {"type":"usage","input_tokens":1200,"output_tokens":45}

@@ -4,6 +4,7 @@ package suite
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -92,9 +93,19 @@ type Reply struct {
 type Check struct {
 	Type  string
 	Value string
+	Input map[string]any // MCP checks only: arguments the call must have, as decoded JSON; nil for none
 }
 
-func (c Check) String() string { return c.Type + ": " + c.Value }
+func (c Check) String() string { return c.Type + ": " + c.Shown() }
+
+// Shown is the check's value as results show it: an MCP check with Input adds it as JSON.
+func (c Check) Shown() string {
+	if c.Input == nil {
+		return c.Value
+	}
+	b, _ := json.Marshal(c.Input) // sorts keys
+	return c.Value + " " + string(b)
+}
 
 // HasReplies reports whether any case has replies.
 func (s *Suite) HasReplies() bool {
@@ -596,6 +607,9 @@ func (p *parser) check(n *yaml.Node) (Check, bool) {
 		p.errf(k, "unknown check %q (checks: %s)", k.Value, strings.Join(checkTypes, ", "))
 		return Check{}, false
 	}
+	if (k.Value == CheckMCPCalled || k.Value == CheckMCPNotCalled) && v.Kind == yaml.MappingNode {
+		return p.mcpInputCheck(k.Value, v)
+	}
 	val, ok := p.str(v, k.Value)
 	if !ok {
 		return Check{}, false
@@ -614,6 +628,65 @@ func (p *parser) check(n *yaml.Node) (Check, bool) {
 		}
 	}
 	return Check{Type: k.Value, Value: val}, true
+}
+
+// mcpInputCheck parses the map form of an MCP check: {tool: <server>.<tool>, input: {...}}.
+func (p *parser) mcpInputCheck(typ string, n *yaml.Node) (Check, bool) {
+	f := p.fields(n, typ, "tool", "input")
+	ok := true
+	for _, name := range []string{"tool", "input"} {
+		if f[name] == nil {
+			p.errf(n, "check is missing required field %q", name)
+			ok = false
+		}
+	}
+	if !ok {
+		return Check{}, false
+	}
+	c := Check{Type: typ}
+	c.Value, ok = p.str(f["tool"], "tool")
+	if server, tool, _ := strings.Cut(c.Value, "."); ok && tool == "" {
+		p.errf(f["tool"], "tool must be \"<server>.<tool>\", such as \"weather.forecast\"")
+		ok = false
+	} else if ok && !p.hasServer(server) {
+		p.errf(f["tool"], "%s names MCP server %q, which the suite does not define", typ, server)
+		ok = false
+	}
+	in := f["input"]
+	switch {
+	case in.Kind != yaml.MappingNode:
+		p.errf(in, "input must be a mapping")
+		return Check{}, false
+	case len(in.Content) == 0:
+		p.errf(in, "input must have at least one key")
+		return Check{}, false
+	}
+	// Decode through JSON, so values compare as the call's JSON input does.
+	datesAsStrings(in)
+	var raw any
+	var b []byte
+	err := in.Decode(&raw)
+	if err == nil {
+		b, err = json.Marshal(raw)
+	}
+	if err == nil {
+		err = json.Unmarshal(b, &c.Input)
+	}
+	if err != nil {
+		p.errf(in, "input must hold only JSON values: %v", err)
+		return Check{}, false
+	}
+	return c, ok
+}
+
+// datesAsStrings keeps unquoted dates such as 2024-01-01 as strings, since JSON has no dates.
+func datesAsStrings(n *yaml.Node) {
+	if n.Tag == "!!timestamp" {
+		n.Tag = "!!str"
+	}
+	for _, c := range n.Content {
+		datesAsStrings(c)
+	}
 }
 
 func (p *parser) hasSkill(name string) bool {

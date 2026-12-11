@@ -75,7 +75,7 @@ test("AC-RESULT-9: expanding a run shows its transcript with tool calls collapse
   await expect(run.locator(".ev.message").first()).toHaveText("user: replay weather-forecast");
   await expect(run.locator(".ev.message").last()).toContainText("assistant: It's 5°C and overcast in Oslo.");
   const call = run.locator(".ev.tool-call details");
-  await expect(call.locator("summary")).toContainText('tool_call weather.forecast {"city":"Oslo"}');
+  await expect(call.locator("summary")).toContainText('tool_call weather.forecast {"city":"Oslo","days":1}');
   await expect(call).not.toHaveAttribute("open", "");
   await expect(call.locator("span")).toBeHidden();
   await call.locator("summary").click();

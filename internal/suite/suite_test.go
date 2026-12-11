@@ -3,6 +3,7 @@ package suite
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -192,6 +193,58 @@ func TestDockerfileHeader(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("# tools\nARG BASE\nFROM ${BASE}\nRUN true\n"), 0o644))
 	_, errs = Load(path, agents, 0)
 	wantErrs(t, errs)
+}
+
+const mcpCase = `mcp:
+  - name: weather
+    command: [npx, weather]
+targets: [claude-code:x]
+cases:
+  - id: one
+    prompt: hi
+    checks:
+`
+
+func TestMCPCheckInput(t *testing.T) {
+	s, errs := load(t, mcpCase+`      - mcp_called:
+          tool: weather.forecast
+          input: {city: Oslo, days: 1, opts: {units: c}, since: 2024-01-01}
+      - mcp_not_called: {tool: weather.alerts, input: {region: "1"}}
+`)
+	wantErrs(t, errs)
+	c := s.Cases[0].Checks
+	want := map[string]any{"city": "Oslo", "days": 1.0, "opts": map[string]any{"units": "c"}, "since": "2024-01-01"}
+	if c[0].Value != "weather.forecast" || !reflect.DeepEqual(c[0].Input, want) {
+		t.Errorf("check = %+v", c[0])
+	}
+	if got := c[0].Shown(); got != `weather.forecast {"city":"Oslo","days":1,"opts":{"units":"c"},"since":"2024-01-01"}` {
+		t.Errorf("Shown = %s", got)
+	}
+	if c[1].Type != CheckMCPNotCalled || c[1].Shown() != `weather.alerts {"region":"1"}` {
+		t.Errorf("check = %+v", c[1])
+	}
+}
+
+func TestMCPCheckInputErrors(t *testing.T) {
+	_, errs := load(t, mcpCase+`      - mcp_called: {input: {city: Oslo}}
+      - mcp_called: {tool: weather.forecast}
+      - mcp_called: {tool: weather, input: {city: Oslo}}
+      - mcp_called: {tool: weather.forecast, input: {}}
+      - mcp_called: {tool: weather.forecast, input: [city]}
+      - mcp_called: {tool: weather.forecast, input: {city: Oslo}, args: x}
+      - mcp_called: {tool: nope.forecast, input: {city: Oslo}}
+      - skill_loaded: {tool: weather.forecast, input: {city: Oslo}}
+`)
+	wantErrs(t, errs,
+		`check is missing required field "tool"`,
+		`check is missing required field "input"`,
+		`tool must be "<server>.<tool>"`,
+		`input must have at least one key`,
+		`input must be a mapping`,
+		`unknown field "args" in mcp_called`,
+		`mcp_called names MCP server "nope"`,
+		`skill_loaded must be a string`,
+	)
 }
 
 func TestReplies(t *testing.T) {

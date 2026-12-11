@@ -4,6 +4,7 @@ package transcript
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 )
 
 // Event types.
@@ -141,11 +142,30 @@ func SkillLoaded(events []Event, name string) bool {
 }
 
 // MCPCalled reports whether any tool call hit server, and tool if tool is not "".
-func MCPCalled(events []Event, server, tool string) bool {
+func MCPCalled(events []Event, server, tool string, input map[string]any) bool {
 	for _, e := range events {
-		if e.Type == ToolCall && e.MCP != nil && e.MCP.Server == server && (tool == "" || e.MCP.Tool == tool) {
+		if e.Type == ToolCall && e.MCP != nil && e.MCP.Server == server && (tool == "" || e.MCP.Tool == tool) &&
+			hasInput(e.Input, input) {
 			return true
 		}
 	}
 	return false
+}
+
+// hasInput reports whether the call's raw JSON input has every key of want with an equal
+// JSON value. want holds decoded JSON (float64 numbers, []any, map[string]any).
+func hasInput(raw json.RawMessage, want map[string]any) bool {
+	if len(want) == 0 {
+		return true
+	}
+	var got map[string]any
+	if json.Unmarshal(raw, &got) != nil {
+		return false
+	}
+	for k, w := range want {
+		if g, ok := got[k]; !ok || !reflect.DeepEqual(g, w) {
+			return false
+		}
+	}
+	return true
 }

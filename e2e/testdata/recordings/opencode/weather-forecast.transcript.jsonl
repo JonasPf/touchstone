@@ -1,6 +1,6 @@
 {"type":"message","role":"assistant","text":"Let me check the forecast."}
-{"type":"tool_call","id":"toolu_01","tool":"execute","input":{"code":"return await tools.weather.forecast({ city: \"Oslo\" });"},"mcp":null,"skill":null}
-{"type":"tool_call","id":"toolu_01.1","tool":"weather.forecast","input":{"city":"Oslo"},"mcp":{"server":"weather","tool":"forecast"},"skill":null}
+{"type":"tool_call","id":"toolu_01","tool":"execute","input":{"code":"return await tools.weather.forecast({ city: \"Oslo\", days: 1 });"},"mcp":null,"skill":null}
+{"type":"tool_call","id":"toolu_01.1","tool":"weather.forecast","input":{"city":"Oslo","days":1},"mcp":{"server":"weather","tool":"forecast"},"skill":null}
 {"type":"tool_result","id":"toolu_01","output":"{\"temp_c\": 5, \"sky\": \"overcast\"}","is_error":false}
 {"type":"message","role":"assistant","text":"It's 5°C and overcast in Oslo."}
 {"type":"usage","input_tokens":4250,"output_tokens":50}
