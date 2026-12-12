@@ -1,0 +1,12 @@
+{
+  "name": "@acme/issues-mcp",
+  "version": "1.2.0",
+  "private": true,
+  "description": "MCP server for a small issue tracker",
+  "type": "module",
+  "bin": { "issues-mcp": "src/index.js" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "zod": "^3.25.0"
+  }
+}

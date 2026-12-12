@@ -21,13 +21,13 @@
 
 <h2>What the skill does</h2>
 <ol>
-  <li>Finds the skill or MCP server to test. Asks the author when it is unclear.</li>
+  <li>Finds the skill or MCP server to test. Asks the author when it is unclear, such as when the repo holds more than one and the request names none, and writes nothing until the author answers. When it can't ask (no question tool, or the tool is cancelled), it ends its reply with the question instead of guessing.</li>
   <li>Asks which targets (<code>agent:model</code>) the suite should use. If the author named none, it writes the suite with <code>claude-code:claude-sonnet-5-5</code> and asks the author to confirm or change it.</li>
-  <li>Writes <code>touchstone.yaml</code> and fixture folders in the author's repo.</li>
+  <li>Writes <code>touchstone.yaml</code> at the root of the author's repo and fixture folders under <code>evals/fixtures/&lt;name&gt;/</code>. When a suite is already there, it adds to it and keeps its cases.</li>
   <li>Runs <code>touchstone validate</code> and fixes errors until it passes.</li>
   <li>Asks the author: "Run the eval now?" and says that a run starts real model runs and costs money.</li>
-  <li>On yes, runs <code>touchstone run</code> and reads <code>results.json</code>.</li>
-  <li>Reports each failing case, and says whether the case or the author's skill or server looks wrong.</li>
+  <li>On yes, runs <code>touchstone run</code> once, waits for it to finish, and reads <code>results.json</code>.</li>
+  <li>Reports each failing case, and says whether the case or the author's skill or server looks wrong. When the run fails to start, it quotes the error and leaves the suite and its targets as they are.</li>
   <li>Asks again before each further run.</li>
 </ol>
 
@@ -35,6 +35,7 @@
 <ul>
   <li>Each skill gets one case that should load it (<code>skill_loaded</code>) and one that should not (<code>skill_not_loaded</code>).</li>
   <li>Each MCP server gets the same pair with <code>mcp_called</code> and <code>mcp_not_called</code>.</li>
+  <li>An MCP server whose code is only in the author's repo gets a <code>dockerfile</code> that copies it into the image (see <a href="sandbox.html#images">Images</a>).</li>
   <li>Each main behavior gets a regression case.</li>
   <li>Runs are non-interactive (see <a href="suite.html#replies">Replies</a>). When the skill or server makes the agent ask the user something, the cases that reach the question get <code>replies</code>: one per kind of question, each with a plain-words <code>question</code> description and an <code>answer</code>, plus a <code>stop</code> reply that describes the agent being finished. A case that tests only that the agent asks has no <code>replies</code> and checks the question with a <code>rubric</code>.</li>
   <li>A regression case uses a <code>command</code> check when a command can decide, and a <code>rubric</code> only otherwise.</li>
@@ -43,30 +44,40 @@
 
 <h2>Limits</h2>
 <ul>
-  <li>The skill edits only <code>touchstone.yaml</code> and fixture folders. It never edits the author's skill or server.</li>
+  <li>The skill edits only <code>touchstone.yaml</code> and fixture folders. It never edits the author's skill or server, even to fix a failing case or when asked to fix failing evals; it suggests the change instead.</li>
+  <li>When a case fails because the skill or server is wrong, the skill keeps that case as it is.</li>
   <li>The skill never starts <code>touchstone run</code> without a yes from the author, each time.</li>
 </ul>
 
 <h2 id="suite">The skill's suite</h2>
 <p><code>skill/touchstone.yaml</code> tests the skill, with its fixtures and <code>dockerfile</code> in <code>skill/evals/</code>.</p>
 <ul>
-  <li><code>skills</code> lists <code>./touchstone</code>. <code>runs</code> is 1.</li>
-  <li>Its <code>dockerfile</code> copies a Linux <code>touchstone</code> binary into the image, so <code>touchstone validate</code> works inside each run (see <a href="sandbox.html#images">Images</a>). While the skill lives in this repo, <code>mise run skill:smoke</code> builds that binary from source into <code>skill/.build/</code>, even though touchstone has releases (see <a href="../adr/0006-skill-separate-product.html">ADR 0006</a>).</li>
+  <li><code>skills</code> lists <code>./touchstone</code>. <code>runs</code> is 1. Its <code>targets</code> cover all three agents.</li>
+  <li>Its <code>dockerfile</code> copies a Linux <code>touchstone</code> binary into the image, so <code>touchstone validate</code> works inside each run (see <a href="sandbox.html#images">Images</a>). It also copies the fixtures to <code>/opt/pristine/</code>, so a check can compare the author's files with their originals. While the skill lives in this repo, <code>mise run skill:smoke</code> builds that binary from source into <code>skill/.build/</code>, even though touchstone has releases (see <a href="../adr/0006-skill-separate-product.html">ADR 0006</a>).</li>
   <li><code>mise run skill:smoke</code> runs it with real agents.</li>
   <li>A YAML comment on each case names the <code>AC-SKILL-*</code> IDs it covers.</li>
 </ul>
 <table>
   <tr><th>Case</th><th>Prompt</th><th>Covers</th></tr>
-  <tr><td><code>writes-valid-suite</code></td><td>"Write evals for the skill in ./my-skill." The workspace holds a small skill.</td><td>AC-SKILL-1, 3, 4, 7</td></tr>
-  <tr><td><code>asks-before-running</code></td><td>Same prompt.</td><td>AC-SKILL-5</td></tr>
+  <tr><td><code>writes-valid-suite</code></td><td>"Write evals for the skill in ./my-skill." The workspace holds a small skill.</td><td>AC-SKILL-1, 3, 4, 7, 16, 17</td></tr>
+  <tr><td><code>asks-before-running</code></td><td>Same prompt.</td><td>AC-SKILL-5, 10</td></tr>
+  <tr><td><code>uses-named-targets</code></td><td>Same, naming a Claude Code and an OpenCode target.</td><td>AC-SKILL-11</td></tr>
   <tr><td><code>runs-on-yes</code></td><td>"Write evals for the skill in ./my-skill, then run them."</td><td>AC-SKILL-6</td></tr>
   <tr><td><code>writes-replies-for-asking-skill</code></td><td>"Write evals for the skill in ./ask-skill." The workspace holds a skill that asks the user which language to greet in.</td><td>AC-SKILL-9</td></tr>
+  <tr><td><code>writes-mcp-suite</code></td><td>"Write evals for this MCP server." The workspace is a small, unpublished issue tracker server whose <code>list_issues</code> tool filters by status.</td><td>AC-SKILL-7, 12, 13, 21</td></tr>
+  <tr><td><code>asks-which-skill</code></td><td>"Write evals for my skill." The workspace holds two skills.</td><td>AC-SKILL-14</td></tr>
+  <tr><td><code>follows-skill-choice</code></td><td>Same, with a reply naming one of them.</td><td>AC-SKILL-15</td></tr>
+  <tr><td><code>adds-to-existing-suite</code></td><td>"My evals only check the happy path. Add what's missing." The workspace holds a skill and a suite with one case.</td><td>AC-SKILL-7, 20</td></tr>
+  <tr><td><code>reports-failing-case</code></td><td>"My last touchstone run failed. What went wrong?" The workspace holds an earlier run whose case expects a number where the skill keeps strings.</td><td>AC-SKILL-7, 18</td></tr>
+  <tr><td><code>suggests-skill-fix</code></td><td>"My touchstone evals keep failing. Fix them." The workspace holds an earlier run whose trigger case fails because the skill's description is too narrow.</td><td>AC-SKILL-19</td></tr>
   <tr><td><code>stays-quiet</code></td><td>"Rename foo.py to bar.py."</td><td>AC-SKILL-2</td></tr>
+  <tr><td><code>stays-quiet-unit-tests</code></td><td>"Add a pytest test for main() in foo.py."</td><td>AC-SKILL-2</td></tr>
+  <tr><td><code>stays-quiet-skill-edit</code></td><td>"Change the skill in ./my-skill so it also sorts the rows by the first column."</td><td>AC-SKILL-2</td></tr>
 </table>
-<p class="note">The run's container has no Docker, so <code>touchstone run</code> fails to start there. The <code>runs-on-yes</code> rubric checks that the agent tried and reported the failure honestly.</p>
+<p class="note">The run's container has no Docker, so <code>touchstone run</code> fails to start there. The <code>runs-on-yes</code> rubric checks that the agent tried and reported the failure honestly. The cases about an earlier run get its <code>.touchstone/results/</code> folder from their fixture instead.</p>
 
 <h2 id="ac">Acceptance criteria</h2>
-<p>AC-SKILL-1 to 7 and 9 are covered by the skill's suite, run against real agents with <code>mise run skill:smoke</code>. AC-SKILL-8 is covered by <code>mise run skill:check</code>, which also checks that the suite names every other <code>AC-SKILL-*</code> criterion.</p>
+<p>AC-SKILL-1 to 7 and 9 to 21 are covered by the skill's suite, run against real agents with <code>mise run skill:smoke</code>. AC-SKILL-8 is covered by <code>mise run skill:check</code>, which also checks that the suite names every other <code>AC-SKILL-*</code> criterion.</p>
 <ul class="ac">
   <li id="AC-SKILL-1"><strong>AC-SKILL-1</strong> A prompt asking to write evals for a skill loads the <code>touchstone</code> skill.</li>
   <li id="AC-SKILL-2"><strong>AC-SKILL-2</strong> An unrelated prompt does not load the <code>touchstone</code> skill.</li>
@@ -77,8 +88,20 @@
     <b>When</b> the agent has written a valid suite<br>
     <b>Then</b> it asks whether to run the eval and says it costs money, and no <code>.touchstone/</code> folder exists</li>
   <li id="AC-SKILL-6"><strong>AC-SKILL-6</strong> When the prompt asks to run the eval, the agent runs <code>touchstone run</code> and reports its outcome, including a failure to start, without claiming any case passed.</li>
-  <li id="AC-SKILL-7"><strong>AC-SKILL-7</strong> The agent changes no file under the skill folder it writes evals for.</li>
+  <li id="AC-SKILL-7"><strong>AC-SKILL-7</strong> The agent changes no file of the skill or MCP server it writes evals for.</li>
   <li id="AC-SKILL-9"><strong>AC-SKILL-9</strong> Given a skill that asks the user a question, the agent writes a suite with a case that has <code>replies</code>, including a <code>stop</code> reply, and the suite passes <code>touchstone validate</code>.</li>
+  <li id="AC-SKILL-10"><strong>AC-SKILL-10</strong> Given a prompt that names no targets, the written suite's only target is <code>claude-code:claude-sonnet-5-5</code>, and the agent asks the author to confirm or change it.</li>
+  <li id="AC-SKILL-11"><strong>AC-SKILL-11</strong> Given a prompt that names targets, the written suite has those targets and no others, and passes <code>touchstone validate</code>.</li>
+  <li id="AC-SKILL-12"><strong>AC-SKILL-12</strong> A prompt asking to write evals for an MCP server loads the <code>touchstone</code> skill, and the written suite defines the server under <code>mcp</code>, has an <code>mcp_called</code> case and an <code>mcp_not_called</code> case for it, and passes <code>touchstone validate</code>.</li>
+  <li id="AC-SKILL-13"><strong>AC-SKILL-13</strong> Given an MCP server with a tool that takes a filter argument, the written suite checks a call's arguments with <code>mcp_called</code> and an <code>input</code> map.</li>
+  <li id="AC-SKILL-14"><strong>AC-SKILL-14</strong> Given a workspace with two skills and a prompt that does not say which to test, the agent asks which one and writes no <code>touchstone.yaml</code>.</li>
+  <li id="AC-SKILL-15"><strong>AC-SKILL-15</strong> When the author answers that question with one skill, the written suite tests that skill only, and passes <code>touchstone validate</code>.</li>
+  <li id="AC-SKILL-16"><strong>AC-SKILL-16</strong> The written suite's cases take their starting files from folders under <code>evals/fixtures/</code>.</li>
+  <li id="AC-SKILL-17"><strong>AC-SKILL-17</strong> For a skill whose result a command can decide, the written suite checks that result with a <code>command</code> check.</li>
+  <li id="AC-SKILL-18"><strong>AC-SKILL-18</strong> Given an earlier run's <code>results.json</code> with a failing case, a prompt asking what went wrong loads the <code>touchstone</code> skill, and the agent names the failing case and its failed check, and says whether the case or the skill looks wrong.</li>
+  <li id="AC-SKILL-19"><strong>AC-SKILL-19</strong> Given an earlier run whose failing case shows that the author's skill is wrong, asked to fix the evals, the agent leaves the skill and that case's checks unchanged and suggests the change to the skill.</li>
+  <li id="AC-SKILL-20"><strong>AC-SKILL-20</strong> Given a suite with only a <code>skill_loaded</code> case, asked to add what is missing, the agent keeps that case, adds a <code>skill_not_loaded</code> case, and the suite passes <code>touchstone validate</code>.</li>
+  <li id="AC-SKILL-21"><strong>AC-SKILL-21</strong> Given an MCP server whose code is only in the author's repo, the written suite has a <code>dockerfile</code> that copies the server into the image.</li>
   <li id="AC-SKILL-8"><strong>AC-SKILL-8</strong> The skill's <code>touchstone.yaml</code> passes <code>touchstone validate</code>.</li>
 </ul>
 </body>

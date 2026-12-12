@@ -1,5 +1,7 @@
 /bin/
 .touchstone/
+# Earlier runs that the skill's suite reads as fixtures.
+!/skill/evals/fixtures/*/.touchstone/
 node_modules/
 /e2e/playwright/test-results/
 /e2e/playwright/playwright-report/

@@ -1,0 +1,17 @@
+skills: [./my-skill]
+targets: [claude-code:claude-sonnet-5-5]
+runs: 1
+cases:
+  - id: converts-csv
+    prompt: Convert data.csv to JSON.
+    workspace: evals/fixtures/csv
+    checks:
+      - skill_loaded: csv-to-json
+      - command: test -f data.json
+      - command: python3 -c "import json; assert json.load(open('data.json'))[0]['age'] == 36"
+  - id: no-trigger
+    prompt: Rename notes.txt to todo.txt.
+    workspace: evals/fixtures/notes
+    checks:
+      - skill_not_loaded: csv-to-json
+      - command: test -f todo.txt

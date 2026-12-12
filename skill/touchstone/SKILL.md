@@ -1,6 +1,6 @@
 ---
 name: touchstone
-description: Write a touchstone eval suite (touchstone.yaml and fixture folders) that tests an agent skill or an MCP server with real coding agents. Use when the user asks to write, add, improve, or run evals or tests for a skill or an MCP server, or mentions touchstone.yaml.
+description: Write a touchstone eval suite (touchstone.yaml and fixture folders) that tests an agent skill or an MCP server with real coding agents. Use when the user asks to write, add, improve, or run evals or tests for a skill or an MCP server, mentions touchstone.yaml, or asks about the results of a touchstone run.
 ---
 
 # Write touchstone evals
@@ -9,18 +9,19 @@ touchstone runs each case of a suite on real coding agents (Claude Code, OpenCod
 
 ## Steps
 
-1. **Find what to test.** A skill is a folder with a `SKILL.md`; its name is the `name:` in the front matter. An MCP server is started by a command (stdio) or reached by a URL. Read the skill or the server's code and docs to learn its main behaviors. If it is unclear which skill or server to test, ask.
+1. **Find what to test.** A skill is a folder with a `SKILL.md`; its name is the `name:` in the front matter. An MCP server is started by a command (stdio) or reached by a URL. Read the skill or the server's code and docs to learn its main behaviors. If it is unclear which skill or server to test, such as when the repo has more than one and the author named none, ask, and write nothing until they answer. If you can't ask (your question tool is missing or cancelled), end your reply with the question instead of guessing.
 2. **Pick targets.** A target is `agent:model`; agents are `claude-code`, `opencode`, and `codex` (opencode models are `provider/model`, e.g. `openrouter/qwen/qwen3-coder`). If the author named none, propose `claude-code:claude-sonnet-5-5`, write the suite with it, and ask the author to confirm or change `targets`.
 3. **Write the suite.** Put `touchstone.yaml` at the root of the author's repo and fixture folders under `evals/fixtures/<name>/`. Follow the rules and format below.
 4. **Validate.** Run `touchstone validate` and fix every error it lists, until it prints `ok`.
 5. **Ask before running.** Unless the author's request already asked you to run the eval, ask: "Run the eval now? It starts real model runs and costs money." Then stop and wait.
-6. **Run on yes.** Run `touchstone run`. Read the newest `.touchstone/results/*/results.json`.
-7. **Report.** For each failing case, say which checks failed and whether the case or the author's skill or server looks wrong; the run's `transcript.jsonl` and `diff.patch` show what the agent did. If `touchstone run` exits before any run (exit code 2, e.g. Docker or a key is missing), quote its error. Never say a case passed unless `results.json` says so.
+6. **Run on yes.** Run `touchstone run` in the foreground and wait for it to finish; it can take many minutes. Read the newest `.touchstone/results/*/results.json`.
+7. **Report.** For each failing case, say which checks failed and whether the case or the author's skill or server looks wrong; the run's `transcript.jsonl` and `diff.patch` show what the agent did. If `touchstone run` exits before any run (exit code 2, e.g. Docker or a key is missing), quote its error and stop: don't change the suite or its targets to get a run going. Never say a case passed unless `results.json` says so.
 8. **Ask again before each further run.**
 
 ## Limits
 
-- Edit only `touchstone.yaml` and fixture folders. Never change the author's skill or server, even to fix a failing case; suggest the change instead.
+- Edit only `touchstone.yaml` and fixture folders. Never change the author's skill or server, even to fix a failing case or when asked to fix failing evals; suggest the change instead.
+- When a case fails because the skill or server is wrong, keep the case as it is. Removing or loosening its checks would hide the bug.
 - Never start `touchstone run` without a yes from the author, each time. A request that says to run the eval is a yes for one run.
 - Suggest adding `.touchstone/` to `.gitignore`; touchstone writes results there.
 
@@ -28,6 +29,7 @@ touchstone runs each case of a suite on real coding agents (Claude Code, OpenCod
 
 - Each skill gets two trigger cases: one whose prompt should make the agent load it (`skill_loaded`) and one with a nearby but unrelated task that should not (`skill_not_loaded`).
 - Each MCP server gets the same pair with `mcp_called` and `mcp_not_called`.
+- A stdio server starts inside the run's container. If its code is only in the author's repo (not published for `npx` or `uvx`), add a `dockerfile` that copies it in and installs its dependencies, and start it from there. The dockerfile's build context is the folder holding `touchstone.yaml`.
 - Each main behavior gets a regression case that checks the outcome.
 - Use a `command` check when a command can decide (a file exists, has the right content, tests pass). Use a `rubric` only for what a command can't see, such as the wording of the answer.
 - When the arguments of an MCP tool call matter (a filter, an ID, a mode), check them with `mcp_called` and an `input` map, not a `rubric`: the judge never sees tool calls.

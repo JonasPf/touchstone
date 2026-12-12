@@ -1,0 +1,9 @@
+skills: [./my-skill]
+targets: [claude-code:claude-sonnet-5-5]
+cases:
+  - id: converts-csv
+    prompt: Convert data.csv to JSON.
+    workspace: evals/fixtures/csv
+    checks:
+      - skill_loaded: csv-to-json
+      - command: test -f data.json

@@ -1,0 +1,22 @@
+skills: [./table-skill]
+targets: [claude-code:claude-sonnet-5-5]
+runs: 1
+cases:
+  - id: converts-tsv
+    prompt: Convert data.tsv to JSON.
+    workspace: evals/fixtures/tsv
+    checks:
+      - skill_loaded: table-to-json
+      - command: test -f data.json
+  - id: converts-csv
+    prompt: Convert data.csv to JSON.
+    workspace: evals/fixtures/csv
+    checks:
+      - skill_loaded: table-to-json
+      - command: test -f data.json
+  - id: no-trigger
+    prompt: Rename notes.txt to todo.txt.
+    workspace: evals/fixtures/notes
+    checks:
+      - skill_not_loaded: table-to-json
+      - command: test -f todo.txt

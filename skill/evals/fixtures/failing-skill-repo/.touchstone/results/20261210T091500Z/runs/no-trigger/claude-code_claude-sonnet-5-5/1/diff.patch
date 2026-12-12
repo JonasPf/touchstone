@@ -1,0 +1,14 @@
+diff --git a/notes.txt b/notes.txt
+deleted file mode 100644
+index 5d6e7f8..0000000
+--- a/notes.txt
++++ /dev/null
+@@ -1,1 +0,0 @@
+-buy milk
+diff --git a/todo.txt b/todo.txt
+new file mode 100644
+index 0000000..5d6e7f8
+--- /dev/null
++++ b/todo.txt
+@@ -0,0 +1,1 @@
++buy milk
