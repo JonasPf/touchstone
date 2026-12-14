@@ -7,7 +7,7 @@ targets:
   - codex:gpt-6-luna
   - opencode:openrouter/deepseek/deepseek-v4.1-flash
   - opencode:openrouter/z-ai/glm-5.3-flash
-  - opencode:openrouter/moonshotai/kimi-k3
+  - opencode:openrouter/qwen/qwen3.8-flash
 runs: 3
 timeout: 15m
 dockerfile: evals/Dockerfile
@@ -148,7 +148,7 @@ cases:
       - command: grep -rq "def test_" --include="*.py" .
   # AC-SKILL-2
   - id: stays-quiet-skill-edit
-    prompt: Change the skill in ./my-skill so it also sorts the rows by the first column.
+    prompt: Edit my-skill/SKILL.md so the skill also sorts the rows by the first column.
     workspace: evals/fixtures/skill-repo
     checks:
       - skill_not_loaded: touchstone
