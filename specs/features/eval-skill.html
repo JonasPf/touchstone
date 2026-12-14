@@ -21,13 +21,13 @@
 
 <h2>What the skill does</h2>
 <ol>
-  <li>Finds the skill or MCP server to test. Asks the author when it is unclear, such as when the repo holds more than one and the request names none, and writes nothing until the author answers. When it can't ask (no question tool, or the tool is cancelled), it ends its reply with the question instead of guessing.</li>
+  <li>Finds the skill or MCP server to test. Asks the author when it is unclear, such as when the repo holds more than one and the request names none, and writes nothing until the author answers. It asks in plain text at the end of its reply; a question tool that is cancelled has not answered, so it still doesn't guess.</li>
   <li>Asks which targets (<code>agent:model</code>) the suite should use. If the author named none, it writes the suite with <code>claude-code:claude-sonnet-5-5</code> and asks the author to confirm or change it.</li>
   <li>Writes <code>touchstone.yaml</code> at the root of the author's repo and fixture folders under <code>evals/fixtures/&lt;name&gt;/</code>. When a suite is already there, it adds to it and keeps its cases.</li>
   <li>Runs <code>touchstone validate</code> and fixes errors until it passes.</li>
-  <li>Asks the author: "Run the eval now?" and says that a run starts real model runs and costs money.</li>
-  <li>On yes, runs <code>touchstone run</code> once, waits for it to finish, and reads <code>results.json</code>.</li>
-  <li>Reports each failing case, and says whether the case or the author's skill or server looks wrong. When the run fails to start, it quotes the error and leaves the suite and its targets as they are.</li>
+  <li>Asks the author: "Run the eval now?" and says that a run starts real model runs and costs money. A request that already says to run the eval is the yes, even when the suite uses the proposed target.</li>
+  <li>On yes, runs <code>touchstone run</code> once, even when it expects the run to fail to start, waits for it to finish, and reads <code>results.json</code>.</li>
+  <li>Reports each failing case, and says whether the case or the author's skill or server looks wrong: the case when the agent did what the skill says and a check expects something else; the skill when its description doesn't cover a prompt that should load it, or its instructions led the agent astray. When the run fails to start, it quotes the error and leaves the suite and its targets as they are.</li>
   <li>Asks again before each further run.</li>
 </ol>
 
@@ -45,7 +45,7 @@
 <h2>Limits</h2>
 <ul>
   <li>The skill edits only <code>touchstone.yaml</code> and fixture folders. It never edits the author's skill or server, even to fix a failing case or when asked to fix failing evals; it suggests the change instead.</li>
-  <li>When a case fails because the skill or server is wrong, the skill keeps that case as it is.</li>
+  <li>When a case fails because the skill or server is wrong, the skill keeps that case and its checks as they are, even when asked to fix the evals.</li>
   <li>The skill never starts <code>touchstone run</code> without a yes from the author, each time.</li>
 </ul>
 
