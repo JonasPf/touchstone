@@ -55,7 +55,7 @@ FAIL  1 of 6 failed  →  .touchstone/results/20261112T210455Z/report.html</code
   <tr><td><code>cases[].id</code></td><td>Case id.</td></tr>
   <tr><td><code>cases[].targets[]</code></td><td><code>target</code>, <code>passed</code>, <code>passes</code>, <code>runs</code>, <code>min_passes</code>.</td></tr>
   <tr><td><code>…targets[].results[]</code></td><td>Per run: <code>n</code>, <code>status</code>, <code>reason</code>, <code>duration_ms</code>, <code>input_tokens</code>, <code>output_tokens</code>, <code>checks</code>. <code>reason</code> is empty for a pass, the first failing check (<code>type: value</code>) or <code>timeout</code> for a fail, and the cause for an error. <code>checks</code> is empty when the run errored or timed out.</td></tr>
-  <tr><td><code>…checks[]</code></td><td><code>type</code>, <code>value</code>, <code>passed</code>, and <code>exit_code</code> (command) or <code>p_pass</code> (rubric).</td></tr>
+  <tr><td><code>…checks[]</code></td><td><code>type</code>, <code>value</code>, <code>passed</code>, and <code>exit_code</code> (command) or <code>p_pass</code> (rubric). For an MCP check with <a href="checks.html#mcp-input">arguments</a>, <code>value</code> is the tool, a space, and the input as compact JSON with sorted keys: <code>weather.forecast {"city":"Oslo"}</code>.</td></tr>
 </table>
 <p>Token fields are null when the agent doesn't report them.</p>
 

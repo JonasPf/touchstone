@@ -1,0 +1,83 @@
+{
+  "started_at": "2026-12-10T09:15:00Z",
+  "finished_at": "2026-12-10T09:15:31Z",
+  "passed": false,
+  "cases": [
+    {
+      "id": "converts-csv",
+      "targets": [
+        {
+          "target": "claude-code:claude-sonnet-5-5",
+          "passed": false,
+          "passes": 0,
+          "runs": 1,
+          "min_passes": 1,
+          "results": [
+            {
+              "n": 1,
+              "status": "fail",
+              "reason": "command: python3 -c \"import json; assert json.load(open('data.json'))[0]['age'] == 36\"",
+              "duration_ms": 21480,
+              "input_tokens": 48211,
+              "output_tokens": 612,
+              "checks": [
+                {
+                  "type": "skill_loaded",
+                  "value": "csv-to-json",
+                  "passed": true
+                },
+                {
+                  "type": "command",
+                  "value": "test -f data.json",
+                  "passed": true,
+                  "exit_code": 0
+                },
+                {
+                  "type": "command",
+                  "value": "python3 -c \"import json; assert json.load(open('data.json'))[0]['age'] == 36\"",
+                  "passed": false,
+                  "exit_code": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "no-trigger",
+      "targets": [
+        {
+          "target": "claude-code:claude-sonnet-5-5",
+          "passed": true,
+          "passes": 1,
+          "runs": 1,
+          "min_passes": 1,
+          "results": [
+            {
+              "n": 1,
+              "status": "pass",
+              "reason": "",
+              "duration_ms": 9120,
+              "input_tokens": 21034,
+              "output_tokens": 88,
+              "checks": [
+                {
+                  "type": "skill_not_loaded",
+                  "value": "csv-to-json",
+                  "passed": true
+                },
+                {
+                  "type": "command",
+                  "value": "test -f todo.txt",
+                  "passed": true,
+                  "exit_code": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

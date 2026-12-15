@@ -95,7 +95,7 @@ func TestRealOpenCodeRecordings(t *testing.T) {
 	if !transcript.SkillLoaded(read("skill-load"), "secret-word") {
 		t.Error("skill-load: secret-word not loaded")
 	}
-	if ev := read("mcp"); !transcript.MCPCalled(ev, "time", "get_current_time") || transcript.MCPCalled(ev, "time", "convert_time") {
+	if ev := read("mcp"); !transcript.MCPCalled(ev, "time", "get_current_time", nil) || transcript.MCPCalled(ev, "time", "convert_time", nil) {
 		t.Errorf("mcp: wrong MCP calls in %s", transcript.JSONL(ev))
 	}
 	failed := false

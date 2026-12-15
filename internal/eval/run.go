@@ -121,7 +121,7 @@ func (e *evaluation) runOne(ctx context.Context, j job) (r report.RunResult, fin
 	// Checks: command checks in the container, then the rest on the host.
 	checks := make([]report.CheckResult, len(j.c.Checks))
 	for i, c := range j.c.Checks {
-		checks[i] = report.CheckResult{Type: c.Type, Value: e.red.String(c.Value)}
+		checks[i] = report.CheckResult{Type: c.Type, Value: e.red.String(c.Shown())}
 		if c.Type != suite.CheckCommand {
 			continue
 		}
@@ -151,7 +151,7 @@ func (e *evaluation) runOne(ctx context.Context, j job) (r report.RunResult, fin
 			checks[i].Passed = transcript.SkillLoaded(events, c.Value) == (c.Type == suite.CheckSkillLoaded)
 		case suite.CheckMCPCalled, suite.CheckMCPNotCalled:
 			server, tool, _ := strings.Cut(c.Value, ".")
-			checks[i].Passed = transcript.MCPCalled(events, server, tool) == (c.Type == suite.CheckMCPCalled)
+			checks[i].Passed = transcript.MCPCalled(events, server, tool, c.Input) == (c.Type == suite.CheckMCPCalled)
 		case suite.CheckRubric:
 			p, err := e.judge.Grade(ctx, state, c.Value)
 			if ctx.Err() != nil {

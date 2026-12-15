@@ -18,7 +18,7 @@
   <tr><td><code>command: &lt;shell&gt;</code></td><td>The command exits 0. It runs with <code>sh -c</code> in the workspace, in the run's container, after the agent stops.<br>Example: <code>command: test -f bar.py</code> passes if the agent created <code>bar.py</code>.</td></tr>
   <tr><td><code>skill_loaded: &lt;skill&gt;</code></td><td>The transcript shows the agent loaded the skill.</td></tr>
   <tr><td><code>skill_not_loaded: &lt;skill&gt;</code></td><td>The transcript shows no load of the skill.</td></tr>
-  <tr><td><code>mcp_called: &lt;server&gt;[.&lt;tool&gt;]</code></td><td>The transcript has at least one call to that tool, or to any tool of that server if no tool is given.</td></tr>
+  <tr><td><code>mcp_called: &lt;server&gt;[.&lt;tool&gt;]</code></td><td>The transcript has at least one call to that tool, or to any tool of that server if no tool is given. A map value also checks the call's arguments; see <a href="#mcp-input">Checking arguments</a>.</td></tr>
   <tr><td><code>mcp_not_called: &lt;server&gt;[.&lt;tool&gt;]</code></td><td>The transcript has no such call.</td></tr>
   <tr><td><code>rubric: &lt;text&gt;</code></td><td>The judge decides the run meets the rubric.</td></tr>
 </table>
@@ -26,6 +26,21 @@
   <li>Skill loads and MCP calls are read from the common transcript, so they mean the same for every agent. See <a href="agents.html#transcript">Transcript</a>.</li>
   <li>A <code>command</code> check gets 60 seconds. Longer counts as fail.</li>
   <li>A run that errored or timed out skips its checks; its status is <code>error</code> or <code>fail</code> (see <a href="run.html#status">Run status</a>).</li>
+</ul>
+
+<h3 id="mcp-input">Checking arguments</h3>
+<p>Given a map instead of a string, <code>mcp_called</code> and <code>mcp_not_called</code> also match the arguments of the call.</p>
+<pre><code>- mcp_called:
+    tool: markets.get_markets
+    input: { status: open }</code></pre>
+<ul>
+  <li><code>tool</code>: required. <code>&lt;server&gt;.&lt;tool&gt;</code>; a server alone is an error.</li>
+  <li><code>input</code>: required. A map with at least one key.</li>
+  <li>A call matches when its input has every key of <code>input</code> with an equal value. Keys of the call that <code>input</code> doesn't name are ignored.</li>
+  <li>Values compare as JSON: <code>1</code> matches <code>1</code> and <code>1.0</code> but not <code>"1"</code>. Whole numbers compare exactly, so long IDs don't round.</li>
+  <li>Keys, and unquoted dates such as <code>2024-01-01</code>, are strings.</li>
+  <li>A nested map or list must equal the call's value as a whole.</li>
+  <li><code>mcp_called</code> passes when at least one call matches; <code>mcp_not_called</code> passes when none does.</li>
 </ul>
 
 <h2>Example</h2>
@@ -87,6 +102,8 @@
     <b>Then</b> <code>touchstone run</code> exits 2 before starting any container</li>
   <li id="AC-CHECK-10"><strong>AC-CHECK-10</strong> When the judge call fails 3 times in a row, the run's status is <code>error</code>.</li>
   <li id="AC-CHECK-11"><strong>AC-CHECK-11</strong> A run with one failing check and two passing checks fails.</li>
+  <li id="AC-CHECK-12"><strong>AC-CHECK-12</strong> For each agent, on a recorded transcript calling <code>weather.forecast</code> with <code>{"city": "Oslo", "days": 1}</code>, <code>mcp_called</code> with that tool passes for <code>input: {city: Oslo}</code> and for <code>input: {city: Oslo, days: 1}</code>, and fails for <code>input: {city: Bergen}</code> and for <code>input: {days: "1"}</code>.</li>
+  <li id="AC-CHECK-13"><strong>AC-CHECK-13</strong> A map-form check without <code>tool</code> or <code>input</code>, with a <code>tool</code> that names only a server, with an empty <code>input</code>, or with an unknown field fails validation, naming the problem and its line.</li>
 </ul>
 </body>
 </html>

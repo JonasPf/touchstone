@@ -1,0 +1,112 @@
+{
+  "started_at": "2026-12-10T09:15:00Z",
+  "finished_at": "2026-12-10T09:15:48Z",
+  "passed": false,
+  "cases": [
+    {
+      "id": "converts-tsv",
+      "targets": [
+        {
+          "target": "claude-code:claude-sonnet-5-5",
+          "passed": true,
+          "passes": 1,
+          "runs": 1,
+          "min_passes": 1,
+          "results": [
+            {
+              "n": 1,
+              "status": "pass",
+              "reason": "",
+              "duration_ms": 19870,
+              "input_tokens": 47102,
+              "output_tokens": 590,
+              "checks": [
+                {
+                  "type": "skill_loaded",
+                  "value": "table-to-json",
+                  "passed": true
+                },
+                {
+                  "type": "command",
+                  "value": "test -f data.json",
+                  "passed": true,
+                  "exit_code": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "converts-csv",
+      "targets": [
+        {
+          "target": "claude-code:claude-sonnet-5-5",
+          "passed": false,
+          "passes": 0,
+          "runs": 1,
+          "min_passes": 1,
+          "results": [
+            {
+              "n": 1,
+              "status": "fail",
+              "reason": "skill_loaded: table-to-json",
+              "duration_ms": 14230,
+              "input_tokens": 30544,
+              "output_tokens": 402,
+              "checks": [
+                {
+                  "type": "skill_loaded",
+                  "value": "table-to-json",
+                  "passed": false
+                },
+                {
+                  "type": "command",
+                  "value": "test -f data.json",
+                  "passed": true,
+                  "exit_code": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "no-trigger",
+      "targets": [
+        {
+          "target": "claude-code:claude-sonnet-5-5",
+          "passed": true,
+          "passes": 1,
+          "runs": 1,
+          "min_passes": 1,
+          "results": [
+            {
+              "n": 1,
+              "status": "pass",
+              "reason": "",
+              "duration_ms": 8950,
+              "input_tokens": 20877,
+              "output_tokens": 91,
+              "checks": [
+                {
+                  "type": "skill_not_loaded",
+                  "value": "table-to-json",
+                  "passed": true
+                },
+                {
+                  "type": "command",
+                  "value": "test -f todo.txt",
+                  "passed": true,
+                  "exit_code": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

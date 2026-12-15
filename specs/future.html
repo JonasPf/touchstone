@@ -23,6 +23,8 @@
   <li><code>touchstone skill install</code> to copy the eval-writing skill into an agent's skills folder.</li>
   <li>Codex agent support.</li>
   <li>More agents (e.g. Gemini CLI, Cursor CLI).</li>
+  <li>Claude Code on Amazon Bedrock: pass its <code>AWS_*</code> env vars, without redacting non-secret ones such as the region.</li>
+  <li>Claude Code on Google Vertex AI: copy its credentials file into the container (a second stored login; changes ADR 0004).</li>
   <li><code>touchstone init</code> to scaffold a suite.</li>
   <li><code>--parallel N</code> flag to change the 4 runs at once.</li>
   <li>"Failing only" filter in the HTML report.</li>

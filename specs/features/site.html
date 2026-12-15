@@ -90,6 +90,7 @@
   <li>The <code>mcp</code> section: a <code>command</code> server runs in the container, a <code>url</code> server is remote; <code>env</code>, <code>headers</code>, and <code>${NAME}</code>.</li>
   <li>What the container needs to start a server: <code>npx</code> and <code>uvx</code> work, anything else goes in a suite <code>dockerfile</code>.</li>
   <li><code>mcp_called</code> for a server or one tool, and <code>mcp_not_called</code>; the trigger pair for a tool description that is too broad or too vague.</li>
+  <li>Checking a call's arguments with the map form of <code>mcp_called</code>, for a tool the agent calls with the wrong filter.</li>
   <li>Checking what a tool did: the workspace for file effects, a <code>rubric</code> for what the agent reports.</li>
   <li>Why a case can fail for the agent, not the server: a slow start, a missing secret.</li>
 </ul>

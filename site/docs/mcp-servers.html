@@ -64,6 +64,26 @@ cases:
   <li>If the agent never calls the right tool, the tool's name or description is usually the cause. Reword it and run again.</li>
 </ul>
 
+<h2>Is it called the right way?</h2>
+<p>An agent can pick the right tool and still pass the wrong arguments, such as no filter where your users expect one. Give <code>mcp_called</code> a map to check them:</p>
+<pre class="suite">mcp:
+  - name: markets
+    command: [npx, -y, markets-mcp]
+targets:
+  - claude-code:claude-sonnet-5-5
+cases:
+  - id: open-markets
+    prompt: Which markets can I trade right now?
+    checks:
+      - mcp_called:
+          tool: markets.get_markets
+          input: { status: open }</pre>
+<ul>
+  <li>It passes when at least one call has these arguments. Arguments you don't list don't matter.</li>
+  <li>If it fails, say in the tool's description which value to pass, or make the server's default the one users expect.</li>
+</ul>
+<p>Matching rules: <a href="../spec/features/checks.html#mcp-input">Checking arguments</a>.</p>
+
 <h2>Did it work?</h2>
 <ul>
   <li>For a server that changes files, check the workspace with a <code>command</code>.</li>

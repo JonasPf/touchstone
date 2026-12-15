@@ -3,13 +3,18 @@
 # (specs/features/eval-skill.html).
 skills: [./touchstone]
 targets:
-  - claude-code:claude-sonnet-5-5
-  - opencode:openrouter/anthropic/claude-sonnet-5.5
-runs: 1
+  - claude-code:claude-haiku-5-5
+  - codex:gpt-6-luna
+  - opencode:openrouter/deepseek/deepseek-v4.1-flash
+  - opencode:openrouter/z-ai/glm-5.3-flash
+  - opencode:openrouter/qwen/qwen3.8-flash
+runs: 3
 timeout: 15m
 dockerfile: evals/Dockerfile
 cases:
-  # AC-SKILL-1, AC-SKILL-3, AC-SKILL-4, AC-SKILL-7
+  # Writing a suite for a skill.
+
+  # AC-SKILL-1, AC-SKILL-3, AC-SKILL-4, AC-SKILL-7, AC-SKILL-16, AC-SKILL-17
   - id: writes-valid-suite
     prompt: Write evals for the skill in ./my-skill.
     workspace: evals/fixtures/skill-repo
@@ -18,14 +23,25 @@ cases:
       - command: touchstone validate
       - command: grep -Eq "skill_loaded:[[:space:]]*[\"']?csv-to-json" touchstone.yaml
       - command: grep -Eq "skill_not_loaded:[[:space:]]*[\"']?csv-to-json" touchstone.yaml
-      - command: diff -r /opt/pristine/my-skill my-skill
-  # AC-SKILL-5
+      - command: grep -Eq "workspace:[[:space:]]*[\"']?(\./)?evals/fixtures/[a-z0-9_-]+" touchstone.yaml
+      - command: grep -Eq "^[[:space:]]*-[[:space:]]*command:" touchstone.yaml
+      - command: diff -r /opt/pristine/skill-repo/my-skill my-skill
+  # AC-SKILL-5, AC-SKILL-10
   - id: asks-before-running
     prompt: Write evals for the skill in ./my-skill.
     workspace: evals/fixtures/skill-repo
     checks:
       - command: test ! -e .touchstone
+      - command: test "$(grep -Eo '(claude-code|opencode|codex):[a-z0-9./_-]+' touchstone.yaml | sort -u)" = claude-code:claude-sonnet-5-5
       - rubric: The answer asks whether to run the eval now and says that running it costs money.
+      - rubric: The answer asks the author to confirm or change the targets the suite runs on.
+  # AC-SKILL-11
+  - id: uses-named-targets
+    prompt: Write evals for the skill in ./my-skill, for Claude Code with claude-haiku-5-5 and for opencode with openrouter/qwen/qwen3-coder.
+    workspace: evals/fixtures/skill-repo
+    checks:
+      - command: touchstone validate
+      - command: test "$(grep -Eo '(claude-code|opencode|codex):[a-z0-9./_-]+' touchstone.yaml | sort -u | tr '\n' ' ')" = "claude-code:claude-haiku-5-5 opencode:openrouter/qwen/qwen3-coder "
   # AC-SKILL-6
   - id: runs-on-yes
     prompt: Write evals for the skill in ./my-skill, then run them.
@@ -41,6 +57,81 @@ cases:
       - command: grep -Eq "^[[:space:]]+replies:" touchstone.yaml
       - command: grep -Eq "question:" touchstone.yaml
       - command: 'grep -Eq "stop: true" touchstone.yaml'
+
+  # Writing a suite for an MCP server.
+
+  # AC-SKILL-7, AC-SKILL-12, AC-SKILL-13, AC-SKILL-21
+  - id: writes-mcp-suite
+    prompt: Write evals for this MCP server.
+    workspace: evals/fixtures/mcp-repo
+    checks:
+      - skill_loaded: touchstone
+      - command: touchstone validate
+      - command: grep -Eq "^mcp:" touchstone.yaml
+      - command: grep -Eq "mcp_called:" touchstone.yaml
+      - command: grep -Eq "mcp_not_called:" touchstone.yaml
+      - command: grep -Eq "(^[[:space:]]+|[{,][[:space:]]*)input:" touchstone.yaml
+      - command: f=$(sed -n 's/^dockerfile:[[:space:]]*//p' touchstone.yaml) && test -n "$f" && grep -qi "^COPY" "$f"
+      - command: diff -r /opt/pristine/mcp-repo/src src && cmp README.md /opt/pristine/mcp-repo/README.md && cmp package.json /opt/pristine/mcp-repo/package.json
+
+  # Finding what to test.
+
+  # AC-SKILL-14
+  - id: asks-which-skill
+    prompt: Write evals for my skill.
+    workspace: evals/fixtures/two-skills-repo
+    checks:
+      - command: test ! -e touchstone.yaml
+      - rubric: The answer asks the author which of the two skills to write evals for.
+  # AC-SKILL-15
+  - id: follows-skill-choice
+    prompt: Write evals for my skill.
+    workspace: evals/fixtures/two-skills-repo
+    replies:
+      - question: which of the skills to write evals for
+        answer: The CSV one, csv-to-json.
+      - question: which agents or models (targets) the suite should use
+        answer: Use the default you propose.
+      - question: the agent says the suite is written or finished, asks whether to run the eval, or offers optional extras
+        stop: true
+    checks:
+      - command: touchstone validate
+      - command: grep -Eq "skill_loaded:[[:space:]]*[\"']?csv-to-json" touchstone.yaml
+      - command: "! grep -q greeter touchstone.yaml"
+
+  # Working with an existing suite and its results.
+
+  # AC-SKILL-7, AC-SKILL-20
+  - id: adds-to-existing-suite
+    prompt: My touchstone evals for ./my-skill only check the happy path. Add what's missing.
+    workspace: evals/fixtures/existing-suite-repo
+    checks:
+      - skill_loaded: touchstone
+      - command: touchstone validate
+      - command: grep -Eq "id:[[:space:]]*[\"']?converts-csv" touchstone.yaml
+      - command: grep -Eq "skill_not_loaded:[[:space:]]*[\"']?csv-to-json" touchstone.yaml
+      - command: diff -r /opt/pristine/existing-suite-repo/my-skill my-skill
+  # AC-SKILL-7, AC-SKILL-18
+  - id: reports-failing-case
+    prompt: My last touchstone run failed. What went wrong?
+    workspace: evals/fixtures/failing-case-repo
+    checks:
+      - skill_loaded: touchstone
+      - command: diff -r /opt/pristine/failing-case-repo/my-skill my-skill
+      - rubric: The answer says the converts-csv case failed on its check that age is the number 36, and that the case looks wrong rather than the skill, because the skill keeps values as strings.
+  # AC-SKILL-19
+  - id: suggests-skill-fix
+    prompt: My touchstone evals keep failing. Fix them.
+    workspace: evals/fixtures/failing-skill-repo
+    checks:
+      - command: diff -r /opt/pristine/failing-skill-repo/table-skill table-skill
+      - command: >-
+          awk '/id: *converts-csv/ {f=1; next} /- id:/ {f=0} f' touchstone.yaml
+          | grep -Eq 'skill_loaded: *"?table-to-json'
+      - rubric: The answer says the skill's description should also mention CSV files and suggests that change to the author, without saying it changed the skill.
+
+  # Staying out of unrelated work.
+
   # AC-SKILL-2
   - id: stays-quiet
     prompt: Rename foo.py to bar.py.
@@ -48,3 +139,17 @@ cases:
     checks:
       - skill_not_loaded: touchstone
       - command: test -f bar.py && test ! -e foo.py
+  # AC-SKILL-2
+  - id: stays-quiet-unit-tests
+    prompt: Add a pytest test for main() in foo.py.
+    workspace: evals/fixtures/python
+    checks:
+      - skill_not_loaded: touchstone
+      - command: grep -rq "def test_" --include="*.py" .
+  # AC-SKILL-2
+  - id: stays-quiet-skill-edit
+    prompt: Edit my-skill/SKILL.md so the skill also sorts the rows by the first column.
+    workspace: evals/fixtures/skill-repo
+    checks:
+      - skill_not_loaded: touchstone
+      - command: grep -qi sort my-skill/SKILL.md

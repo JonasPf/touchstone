@@ -4,5 +4,5 @@
 ARG BASE
 FROM $BASE
 COPY .build/touchstone /usr/local/bin/touchstone
-# A pristine copy of the skill fixture, to check the agent left it unchanged.
-COPY evals/fixtures/skill-repo/my-skill /opt/pristine/my-skill
+# Pristine copies of the fixtures, to check the agent left the author's files unchanged.
+COPY evals/fixtures /opt/pristine
