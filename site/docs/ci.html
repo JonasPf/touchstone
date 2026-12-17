@@ -29,7 +29,7 @@
 <h1>Running in CI</h1>
 <p class="lead">Run your suite on every pull request that changes your skill or server, and keep the report.</p>
 
-<h2>GitHub Actions</h2>
+<h2 id="github-actions"><a href="#github-actions">GitHub Actions</a></h2>
 <p>Save as <code>.github/workflows/evals.yml</code>, and add your model keys as repository secrets.</p>
 <pre>name: evals
 on:
@@ -67,7 +67,7 @@ jobs:
   <li>Set only the keys your targets need (see <a href="authentication.html">Authentication</a>). touchstone passes no other env var into the agent's container. In CI, use an API key, not a subscription login.</li>
 </ul>
 
-<h2 id="install">Verify the download</h2>
+<h2 id="install"><a href="#install">Verify the download</a></h2>
 <p><b>Always verify the archive before you run it.</b> This job runs a binary with your model keys in its environment, so a tampered or corrupted download must stop the job. The install step above:</p>
 <ol>
   <li>Downloads the archive and <code>checksums.txt</code> from one release, with the version pinned, so both files belong together.</li>
@@ -80,7 +80,7 @@ jobs:
   <li>The checksum file comes from the same place as the archive, so the check catches a broken or altered download, not a compromised release. For that, copy the SHA-256 of the release you reviewed into your workflow and compare against it instead.</li>
 </ul>
 
-<h2>Exit codes</h2>
+<h2 id="exit-codes"><a href="#exit-codes">Exit codes</a></h2>
 <p>Any code other than 0 fails the step. The codes tell you where to look:</p>
 <ul>
   <li><b>0:</b> every case passed on every target.</li>
@@ -89,7 +89,7 @@ jobs:
 </ul>
 <p>Details: <a href="../spec/features/run.html#exit-codes">Exit codes</a>.</p>
 
-<h2>Cost</h2>
+<h2 id="cost"><a href="#cost">Cost</a></h2>
 <p>Every eval starts cases × targets × runs agent runs, and each one costs model money.</p>
 <ul>
   <li>Use <code>paths</code> so the job runs only when your skill, server, or suite changes.</li>

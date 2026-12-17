@@ -187,5 +187,9 @@ nav.guides a[aria-current="page"]::before { color: var(--link); }
 main.guide { max-width: 68ch; padding-top: 2.5rem; }
 main.guide h1 { font: 400 clamp(2.5rem, 6vw, 3.6rem)/1.05 var(--display); margin: 0 0 .8rem; }
 main.guide h2 { font: 400 1.85rem/1.2 var(--display); margin: 2.6rem 0 .8rem; padding-bottom: .4rem; border-bottom: 3px double var(--rule); }
+/* Section headings link to themselves. */
+main.guide h2 a { color: inherit; text-decoration: none; }
+main.guide h2 a::after { content: " #"; color: var(--link); opacity: 0; }
+main.guide h2 a:hover::after, main.guide h2 a:focus-visible::after { opacity: 1; }
 main.guide li { margin: .3rem 0; }
 main.guide .lead { font-size: 1.2rem; color: var(--muted); }

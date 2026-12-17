@@ -128,7 +128,7 @@ func TestSiteInstallLines(t *testing.T) {
 // Authentication guide and the touchstone skill guide.
 func TestSiteGettingStarted(t *testing.T) {
 	body := sitePages(t)["docs/getting-started.html"]
-	pre, inst := strings.Index(body, "<h2>Prerequisites"), strings.Index(body, "<h2>1. Install")
+	pre, inst := strings.Index(body, `<h2 id="prerequisites">`), strings.Index(body, `<h2 id="install">`)
 	if pre < 0 || inst < 0 || pre > inst {
 		t.Errorf("Getting started needs a Prerequisites section before Install (at %d and %d)", pre, inst)
 	}
@@ -161,6 +161,28 @@ func TestSiteCIVerifiesChecksum(t *testing.T) {
 	archive := regexp.MustCompile(`touchstone_linux_amd64\.tar\.gz`)
 	if !archive.MatchString(body) {
 		t.Error("ci.html does not name the linux_amd64 archive")
+	}
+}
+
+var sectionHeading = regexp.MustCompile(`(?s)<h[23]\b.*?</h[23]>`)
+
+// AC-SITE-12: every section heading in a guide links to itself, by an id unique on the page.
+func TestSiteHeadingAnchors(t *testing.T) {
+	pages := sitePages(t)
+	anchored := regexp.MustCompile(`^<h[23] id="([^"]+)"><a href="#([^"]+)">[^<]`)
+	for _, p := range guides {
+		headings := sectionHeading.FindAllString(pages[p], -1)
+		if len(headings) == 0 {
+			t.Errorf("%s has no section headings", p)
+		}
+		for _, h := range headings {
+			m := anchored.FindStringSubmatch(h)
+			if m == nil || m[1] != m[2] {
+				t.Errorf("%s: %s does not link to its own id", p, h)
+			} else if n := strings.Count(pages[p], `id="`+m[1]+`"`); n != 1 {
+				t.Errorf("%s: id %q is used %d times", p, m[1], n)
+			}
+		}
 	}
 }
 

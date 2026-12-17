@@ -27,6 +27,7 @@
 <ul>
   <li>Every page except the spec shares one header with links to the landing page, Getting started, the spec, and the GitHub repo.</li>
   <li>Every guide shows a guide bar that links to all six guides.</li>
+  <li>Every section heading in a guide is a link to itself, so a reader can copy a link to that section. A <code>#</code> shows beside it on hover and keyboard focus.</li>
 </ul>
 
 <h2>Landing page</h2>
@@ -144,6 +145,7 @@
   <li id="AC-SITE-9"><strong>AC-SITE-9</strong> Getting started has a Prerequisites section before its install step, and links to the Authentication guide and to the touchstone skill guide.</li>
   <li id="AC-SITE-10"><strong>AC-SITE-10</strong> The Running in CI guide's install step downloads the archive and <code>checksums.txt</code> of one release, verifies the archive with <code>sha256sum --check</code> before extracting it, and never pipes a download into <code>tar</code>.</li>
   <li id="AC-SITE-11"><strong>AC-SITE-11</strong> Every GitHub link and download URL on the site names the repo <code>github.com/JonasPf/touchstone</code>.</li>
+  <li id="AC-SITE-12"><strong>AC-SITE-12</strong> Every <code>h2</code> and <code>h3</code> in a guide has an <code>id</code> unique on its page, and its text links to that <code>id</code>.</li>
 </ul>
 </body>
 </html>
