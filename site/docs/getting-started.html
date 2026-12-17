@@ -29,14 +29,14 @@
 <h1>Getting started</h1>
 <p class="lead">Install touchstone, write a first suite for your skill, and run it once. Testing an MCP server instead? Do steps 1 to 3 here, then read <a href="mcp-servers.html">Testing MCP servers</a>.</p>
 
-<h2>Prerequisites</h2>
+<h2 id="prerequisites"><a href="#prerequisites">Prerequisites</a></h2>
 <ul>
   <li><b>Docker</b>, running. touchstone runs every agent in its own container, so <code>docker info</code> must work.</li>
   <li><b>A way to reach a model:</b> an API key, or a login to a subscription. Step 2 shows both.</li>
   <li><b>A skill to test:</b> a folder with a <code>SKILL.md</code>. The examples use <code>./csv-tools</code>.</li>
 </ul>
 
-<h2>1. Install</h2>
+<h2 id="install"><a href="#install">1. Install</a></h2>
 <p>Pick your machine:</p>
 <div class="install">
   <div class="tabs" role="tablist" aria-label="Operating system" hidden>
@@ -53,7 +53,7 @@
 </div>
 <p>Check it: <code>touchstone --version</code> prints e.g. <code>touchstone 1.2.0</code>. Each release also lists a <code>checksums.txt</code>; <a href="ci.html#install">Running in CI</a> shows how to verify a download with it.</p>
 
-<h2>2. Give touchstone a key</h2>
+<h2 id="give-touchstone-a-key"><a href="#give-touchstone-a-key">2. Give touchstone a key</a></h2>
 <p>The suite in step 3 runs Claude Code. touchstone needs one of these in its environment:</p>
 <ul>
   <li><code>ANTHROPIC_API_KEY</code>, if you have an Anthropic API key.</li>
@@ -66,7 +66,7 @@ fnox set ANTHROPIC_API_KEY    # or CLAUDE_CODE_OAUTH_TOKEN; paste it when asked<
 <p>If you add <code>rubric</code> checks later, store <code>OPENROUTER_API_KEY</code> the same way: a separate judge model grades them, whatever agent you test.</p>
 <p><b>Using OpenCode or Codex, or a secret manager other than fnox?</b> <a href="authentication.html">Authentication</a> lists the key or login each agent takes, and how to use 1Password or direnv instead.</p>
 
-<h2>3. Write a first suite</h2>
+<h2 id="write-a-first-suite"><a href="#write-a-first-suite">3. Write a first suite</a></h2>
 <p>Put <code>touchstone.yaml</code> next to your skill. This one tests a skill in <code>./csv-tools</code> with one trigger pair: a task that should load the skill, and one that should not.</p>
 <pre class="suite">skills: [./csv-tools]
 targets:
@@ -90,13 +90,13 @@ cases:
 </ul>
 <p><b>You don't have to write this by hand.</b> touchstone comes with a skill that reads your skill or MCP server and writes the suite for you. See <a href="skill.html">The touchstone skill</a> to install it. To learn what to check, read <a href="writing-cases.html">Writing cases</a>.</p>
 
-<h2>4. Validate, then run once</h2>
+<h2 id="validate-then-run-once"><a href="#validate-then-run-once">4. Validate, then run once</a></h2>
 <pre>touchstone validate                     # checks the file; prints ok
 fnox exec -- touchstone run --runs 1    # every case once on every target: a cheap first look
 fnox exec -- touchstone run             # the full eval: every case 3 times</pre>
 <p>Each run costs model money. A full eval runs cases × targets × runs agents.</p>
 
-<h2>5. Read the results</h2>
+<h2 id="read-the-results"><a href="#read-the-results">5. Read the results</a></h2>
 <pre>case               claude-code:claude-sonnet-5-5
 converts-csv       <span class="ok">3/3 pass</span>
 ignores-unrelated  <span class="ok">2/3 pass</span>
@@ -108,7 +108,7 @@ ignores-unrelated  <span class="ok">2/3 pass</span>
   <li>Add <code>.touchstone/</code> to your <code>.gitignore</code>; touchstone writes results there.</li>
 </ul>
 
-<h2>Next</h2>
+<h2 id="next"><a href="#next">Next</a></h2>
 <ul>
   <li><a href="authentication.html">Authentication</a> — keys, subscription logins, and keeping secrets safe.</li>
   <li><a href="writing-cases.html">Writing cases</a> — what to check, by use case.</li>

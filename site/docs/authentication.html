@@ -29,7 +29,7 @@
 <h1>Authentication</h1>
 <p class="lead">Each agent needs a way to reach its model: an API key, or a login to a subscription. This page shows the options and how to keep keys safe.</p>
 
-<h2>How touchstone finds credentials</h2>
+<h2 id="how-touchstone-finds-credentials"><a href="#how-touchstone-finds-credentials">How touchstone finds credentials</a></h2>
 <ul>
   <li>touchstone reads keys from its own environment and passes the ones an agent needs into that agent's container. It passes nothing else.</li>
   <li>It also copies an agent's stored login into the container, if you have one.</li>
@@ -37,36 +37,36 @@
   <li>If a target's agent has neither, <code>touchstone run</code> stops with exit code 2 and names what is missing.</li>
 </ul>
 
-<h2>Claude Code</h2>
+<h2 id="claude-code"><a href="#claude-code">Claude Code</a></h2>
 <ul>
   <li><b>API key:</b> set <code>ANTHROPIC_API_KEY</code>.</li>
   <li><b>Claude subscription:</b> run <code>claude setup-token</code> once, and set the token it prints as <code>CLAUDE_CODE_OAUTH_TOKEN</code>. On Linux, an existing <code>claude</code> login in <code>~/.claude/.credentials.json</code> is used as is. On macOS, Claude Code keeps its login in the Keychain, so use the token.</li>
 </ul>
 
-<h2>OpenCode</h2>
+<h2 id="opencode"><a href="#opencode">OpenCode</a></h2>
 <ul>
   <li><b>API key:</b> set <code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, or <code>OPENROUTER_API_KEY</code>, to match your target's provider.</li>
   <li><b>Stored login:</b> logins you made with <code>opencode auth login</code> are used too. This needs OpenCode 2 on your <code>PATH</code>.</li>
 </ul>
 
-<h2>Codex</h2>
+<h2 id="codex"><a href="#codex">Codex</a></h2>
 <ul>
   <li><b>API key:</b> set <code>CODEX_API_KEY</code>.</li>
   <li><b>ChatGPT login:</b> after <code>codex login</code>, <code>~/.codex/auth.json</code> is used, if Codex keeps credentials in a file. Where it uses the system keychain instead, set <code>CODEX_API_KEY</code>.</li>
 </ul>
 <p>The exact variables and files are in the spec's <a href="../spec/features/agents.html#auth">Auth</a> table.</p>
 
-<h2>Subscription or API key?</h2>
+<h2 id="subscription-or-api-key"><a href="#subscription-or-api-key">Subscription or API key?</a></h2>
 <ul>
   <li>A subscription login saves you from creating a key, and it is handy for trying touchstone.</li>
   <li>An eval starts cases × targets × runs agent runs, and on a subscription they all count against its usage limits. Iterate with <code>touchstone run --runs 1</code>.</li>
   <li>In CI, use an API key stored as a secret.</li>
 </ul>
 
-<h2>The judge key</h2>
+<h2 id="the-judge-key"><a href="#the-judge-key">The judge key</a></h2>
 <p><code>rubric</code> checks and <code>replies</code> use a judge model through OpenRouter, so a suite that has either needs <code>OPENROUTER_API_KEY</code> as well, whatever agent it runs. A subscription can't stand in for it.</p>
 
-<h2>Keep secrets out of your environment</h2>
+<h2 id="keep-secrets-out-of-your-environment"><a href="#keep-secrets-out-of-your-environment">Keep secrets out of your environment</a></h2>
 <p>The quickest way to pass a key is <code>ANTHROPIC_API_KEY=sk-ant-... touchstone run</code>. Exporting it in your shell profile is easy but risky: every program you start inherits it, and it sits in plain text in dotfiles and history.</p>
 <p>A better habit is a secret manager that sets the variables only for the command it runs. touchstone doesn't care which one. For example, with <a href="https://fnox.jdx.dev">fnox</a>:</p>
 <pre>fnox init                      # once: pick where fnox keeps secrets
